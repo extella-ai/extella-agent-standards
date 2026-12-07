@@ -1,4 +1,4 @@
-<!-- source: README.ru.md sha256:83a1bb7bb5e2f7010a66493b025c1892eca44ae1bf1e912b563c6006cf17e425 -->
+<!-- source: README.ru.md sha256:a139246e0e4e78bb587f343f025b49444f21bc7f116cf668079b5adec392d1ca -->
 
 **Русский:** [README.ru.md](README.ru.md) · Full documentation: [extella.ai/guide.html](https://extella.ai/guide.html)
 
@@ -6,7 +6,7 @@
 
 > **Are you an agent? Don't read this whole page.** The single-page entry point is
 > [`AGENT_START.md`](en/AGENT_START.md): it has the task-based route, the ten traps, and
-> rule addressing one file at a time. The `DEPLOY_REQUIREMENTS.md` canon is 369 KB, and
+> rule addressing one file at a time. The `DEPLOY_REQUIREMENTS.md` canon runs to hundreds of kilobytes, and
 > web reading truncates it; that's why the rules are broken out in [`rules/`](en/rules/INDEX.md)
 > one per file.
 >

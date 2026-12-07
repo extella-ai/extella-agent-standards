@@ -1,4 +1,4 @@
-<!-- source: AGENT_CABINET_STANDARD.md sha256:ca74d611d4d8a7a8d82f3229766018bc8b69334531efc401bab4cdcc45011798 -->
+<!-- source: AGENT_CABINET_STANDARD.md sha256:61ba7bf7e949d8140b6dbb5f746381d1a65f657e8f59fbf312494eb519fdd8f7 -->
 
 # Agent Cabinet Standard (agent cabinet) — part of Extella Evolution
 
@@ -108,7 +108,8 @@ that is our live failure class, not a hypothesis:
    rejected — a duplicate produces a non-deterministic run (checked by `wz_expert_janitor`).
 4. **Only REST with an explicitly specified scope.** The MCP `save_expert` is forbidden: it silently
    writes into another agent's scope.
-5. **Only Qwen** for anything that gets executed.
+5. **The model is named honestly.** The author decides which model to use (the owner's decision of
+   7 Dec 2026); the passport states the real name of the model the agent was measured on.
 6. **Success is confirmed by reading back** from the platform (`agent/get`, `experts_db/list`): an HTTP 5xx
    or a timeout is neither a failure nor a success — it is verified by an artifact.
 7. **An Evolution Receipt for every creation:** what was created, in which scope, by whom, and how to
@@ -167,7 +168,7 @@ important a specific agent is, the more important the cabinet is. The surfaces d
 | Activity: sessions, errors, active users | **Partially** — via managed runs and receipts | direct chats with the agent are not visible: there is no native tracing |
 | Costs | **Estimate** | not a billing fact; marked with the word "estimate" |
 | Export | **Have it** (CSV/JSON from the cabinet's data) | |
-| "Agent risks", "orphaned agents" | **Have it, and more meaningfully** — this is the result of our standard's checker | an agent with no owner, no boundaries, no rollback, not on Qwen, with dead links = on the risk list |
+| "Agent risks", "orphaned agents" | **Have it, and more meaningfully** — this is the result of our standard's checker | an agent with no owner, no boundaries, no rollback, no named model, with dead links = on the risk list |
 | Block / disable an agent | **Locally** (schedules, cards, our own loop) | there is no platform-level block |
 | Roles and permissions (Users / Permissions) | **No** | waiting on the platform's role model (escalation A4) |
 | Security and compliance, tamper-evident audit | **No** | a log exists, tamper-evident does not |
@@ -237,8 +238,8 @@ Mandatory in the automation passport:
 
 Gates that work by machine:
 
-- an agent-component **not on Qwen** → the passport does not pass, the cabinet is not assembled (canon:
-  "client agents run only the platform's Qwen");
+- an agent-component **with no named model** → the passport does not pass, the cabinet is not
+  assembled (the author chooses the model, but its name in the passport is mandatory);
 - **a duplicate agent** in the composition → an error: consumers are counted by id, a duplicate breaks the count;
 - **a passport without boundaries** → no cabinet, same as for an agent;
 - **an unknown schedule kind** → an error: the Console must know where the tick lives;

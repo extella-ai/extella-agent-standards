@@ -1,4 +1,4 @@
-<!-- source: AGENT_START.md sha256:fd91cac9de576c6f0db5c91dcfd61d651fcef65b760f50fe9315b786cfb19293 -->
+<!-- source: AGENT_START.md sha256:d1e43c769fc2943aa854d6d0726c4bac3b9796f17ee6266d5c928c10a2ed56a8 -->
 
 # Agent start: one page, then by address
 
@@ -8,7 +8,7 @@ small on purpose: everything else is taken **one file at a time**, not all at on
 ## Reading rule (this is what tripped up the first external agents)
 
 **Take raw links, not GitHub pages.** Measurement 25 Sep 2026: the repository page is 497 KB of
-styling, the raw README is 31 KB. The rule corpus `DEPLOY_REQUIREMENTS.md` is 369 KB: reading
+styling, the raw README is 31 KB. The rule corpus `DEPLOY_REQUIREMENTS.md` runs to hundreds of kilobytes: reading
 it over the web truncates it, and the agent never reaches the rules. That's why the rules are
 laid out one per file — each one reads in full:
 

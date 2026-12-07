@@ -30,11 +30,13 @@ BUDGET_FIELDS = ("max_duration_ms", "max_llm_tokens", "max_delegation_depth", "m
 PLATFORM_AGENT_ID_RE = re.compile(r"^agent_[A-Za-z0-9_][A-Za-z0-9_-]{2,127}$")
 SHARED_GENE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$")
 SHARED_GENE_KINDS = {"knowledge", "rule", "expert", "handler"}
-QWEN_PROFILE_RE = re.compile(
-    r"^(?:(?:alibaba|aliyun|dashscope)\s*[/:\s]\s*)?"
-    r"qwen(?:[0-9][a-z0-9._-]*|[\s._-][a-z0-9][a-z0-9._-]*)?$",
-    re.IGNORECASE,
-)
+# Решение владельца 07.12.2026: модель клиентского агента выбирает автор. Гейт требует
+# одного: модель названа честно. Пустое значение и заглушка — не название.
+MODEL_PROFILE_PLACEHOLDERS = {
+    "?", "-", "none", "null", "unknown", "tbd", "todo", "default", "any", "llm", "model",
+    "нет", "неизвестно", "любая", "модель", "по умолчанию",
+}
+MODEL_PROFILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._:/@+-]{2,127}$")
 CHECK_REPORT_SCHEMA = "extella.agent_passport.check_report.v1"
 
 
@@ -174,14 +176,15 @@ def check_report(doc):
             "agent.declared_instructions must be a string containing the declared agent instructions",
         )
 
-    # Правило 2: только Qwen
+    # Правило 2: модель названа честно (какая именно — решает автор)
     profile = str(agent.get("model_profile") or "").strip()
-    if not QWEN_PROFILE_RE.fullmatch(profile):
+    if (not MODEL_PROFILE_RE.fullmatch(profile)
+            or profile.lower() in MODEL_PROFILE_PLACEHOLDERS):
         add(
-            "AGENT_MODEL_PROFILE_QWEN_REQUIRED", "error", "agent.model_profile",
-            "agent.model_profile = «%s»: клиентские агенты работают только на Qwen"
+            "AGENT_MODEL_PROFILE_REQUIRED", "error", "agent.model_profile",
+            "agent.model_profile = «%s»: модель агента не названа; укажи настоящее имя модели"
             % agent.get("model_profile"),
-            "agent.model_profile = %r: client agents must use Qwen"
+            "agent.model_profile = %r: the agent model is not named; state the real model name"
             % agent.get("model_profile"),
         )
 
@@ -559,7 +562,7 @@ GOOD_JSON = """{
 
 BAD_JSON = """{
   "agent": {"name": "Плохой агент", "owner": "", "business_goal": "Демонстрация ошибок",
-            "model_profile": "claude-sonnet-4", "version": "0.1.0", "immutable_bundle_id": "x",
+            "model_profile": "unknown", "version": "0.1.0", "immutable_bundle_id": "x",
             "platform_agent_id": "agent_bad_example_20260725",
             "data_classification": "тест"},
   "capabilities": [{"name": "send_emails", "version": "1.0.0", "autonomy": "A9", "side_effects": "external",
@@ -573,7 +576,7 @@ BAD_JSON = """{
 
 RULE_CHECKS = (
     ("Правило 1 (обязательные поля агента)", "agent.owner"),
-    ("Правило 2 (только Qwen, не Claude)", "только на Qwen"),
+    ("Правило 2 (модель названа честно)", "модель агента не названа"),
     ("Правило 4 (autonomy строго A0..A4)", "допустимо только A0..A4"),
     ("Правило 5 (external без подтверждения запрещён)", "совсем без подтверждения"),
     ("Правило 8 (null в бюджетах запрещён)", "null не допускается"),
@@ -584,7 +587,7 @@ RULE_CHECKS = (
 
 REPORT_CODES = {
     "AGENT_OWNER_REQUIRED",
-    "AGENT_MODEL_PROFILE_QWEN_REQUIRED",
+    "AGENT_MODEL_PROFILE_REQUIRED",
     "CAPABILITY_AUTONOMY_INVALID",
     "CAPABILITY_EXTERNAL_CONFIRMATION_REQUIRED",
     "BUDGET_NULL_FORBIDDEN",
@@ -671,26 +674,27 @@ def selftest():
         print(("PASS: " if passed else "FAIL: ") + label)
         ok = ok and passed
 
-    for profile in ("gpt-4o", "", "anthropic/claude", "claude/qwen", "not-qwen", "qwenfake"):
-        non_qwen = json.loads(GOOD_JSON)
-        non_qwen["agent"]["model_profile"] = profile
-        codes = {x["code"] for x in check_report(non_qwen)["issues"]}
-        passed = "AGENT_MODEL_PROFILE_QWEN_REQUIRED" in codes
+    for profile in ("", "?", "unknown", "по умолчанию", "model", "a"):
+        unnamed = json.loads(GOOD_JSON)
+        unnamed["agent"]["model_profile"] = profile
+        codes = {x["code"] for x in check_report(unnamed)["issues"]}
+        passed = "AGENT_MODEL_PROFILE_REQUIRED" in codes
         print(("PASS: " if passed else "FAIL: ") +
-              "строгий Qwen-гейт отклоняет model_profile=%r" % profile)
+              "гейт отклоняет неназванную модель model_profile=%r" % profile)
         ok = ok and passed
-    valid_profiles = ("qwen-3.7", "Qwen3.7", "alibaba/qwen-max", "dashscope: qwen_test")
-    valid_qwen_ok = all(
-        "AGENT_MODEL_PROFILE_QWEN_REQUIRED" not in
+    valid_profiles = ("qwen-3.7", "alibaba/qwen-max", "DeepSeek-V4-Flash", "gpt-4o",
+                      "anthropic/claude-sonnet", "custom: my-local-9b")
+    valid_ok = all(
+        "AGENT_MODEL_PROFILE_REQUIRED" not in
         {x["code"] for x in check_report(
             dict(json.loads(GOOD_JSON),
                  agent=dict(json.loads(GOOD_JSON)["agent"], model_profile=profile))
         )["issues"]}
         for profile in valid_profiles
     )
-    print(("PASS: " if valid_qwen_ok else "FAIL: ") +
-          "строгий Qwen-гейт принимает canonical Qwen profile variants")
-    ok = ok and valid_qwen_ok
+    print(("PASS: " if valid_ok else "FAIL: ") +
+          "гейт принимает любую честно названную модель")
+    ok = ok and valid_ok
 
     missing_id = json.loads(GOOD_JSON)
     missing_id["agent"]["platform_agent_id"] = ""

@@ -1,4 +1,4 @@
-<!-- source: TEAM_PROTOCOL.md sha256:eb09014b584f6502b4ad25fe46587e85c99f876a414a9ec1f5f0b97a30d240a4 -->
+<!-- source: TEAM_PROTOCOL.md sha256:c1a8ef08fa11ac45d114c01d83497c10f4b1fcba32896933c059eaf96b105507 -->
 
 # Extella multi-agent team protocol (approved by the owner on 24 Jul 2026)
 
@@ -30,8 +30,8 @@ Alongside this file: `EXTELLA_AI_ONBOARDING.md` (the platform canon) and `docs/W
    fetch` + a look at WORKBOARD; a collision → the second one waits for the first one's commit.
 5. **Gates are mandatory** before handing off: `preflight_ui.sh` ("ALL CLEAR"), `smoke_e2e.py`
    (all green), and for the engine — the live `live_wizard_agentic_e2e.py` green TWICE IN A ROW.
-6. **The platform canon** (EXTELLA_AI_ONBOARDING.md, the repo's CLAUDE.md): client agents are Qwen
-   only; never print secrets; the platform sends "not found" as an HTTP 500 — that's "empty," not
+6. **The platform canon** (EXTELLA_AI_ONBOARDING.md, the repo's CLAUDE.md): the author chooses the client agent's model and names it in the
+   passport; never print secrets; the platform sends "not found" as an HTTP 500 — that's "empty," not
    a lost connection; 5xx/timeout ≠ failure (retry); a mute refusal = a defect — the reason must
    arrive in words.
 7. **Private code is not published on GitHub** — it's distributed as a zip from

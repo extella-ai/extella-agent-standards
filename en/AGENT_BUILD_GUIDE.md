@@ -1,4 +1,4 @@
-<!-- source: AGENT_BUILD_GUIDE.md sha256:a4c19f1d0bb543b54c4249c25439d77ab6caa6080121d43eb950b44917dcb3b1 -->
+<!-- source: AGENT_BUILD_GUIDE.md sha256:c37700e1dd7ad647376c16b0aa1351a978db558be34a4b61ac3654d590a6dab7 -->
 
 # How to build an Extella agent
 
@@ -222,8 +222,10 @@ expert is needed at all.**
 
 This is not style, these are properties of Extella verified by fact as of 28 Jul 2026.
 
-**Platform Qwen only.** Client agents run on `alibaba` / qwen-3.7. Claude is
-paid and forbidden. The passport gate checks this.
+**The author chooses the model.** Until 7 Dec 2026 client agents had to run on the platform's
+Qwen; the owner's decision of 7 Dec 2026 lifted that requirement. The passport gate checks one
+thing: the model is stated by its real name. An agent's measurements hold for the model they were
+taken on; if the model changes, measure again.
 
 **Scope decides everything, `global: true` does not save you.** Every agent has its own set of available objects: the list of experts
 returns 343 records to one agent and 5096 to another. The travel agency's agent does not see a single one of its own
