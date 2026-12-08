@@ -1,4 +1,4 @@
-<!-- source: PUBLISH_YOUR_AGENT.md sha256:747d4cf296681112cd37a65300caa83343ee70cb6ca478f26288adc8afa41e73 -->
+<!-- source: PUBLISH_YOUR_AGENT.md sha256:160236b7041f14d3b8cd4d941e2b6846aacf19722cc7fa88b7d7ff09f084282a -->
 
 # How to publish your agent so it installs into Extella from a link
 
@@ -51,9 +51,11 @@ refusal will be them.
 
 ## What most often fails
 
-**Model isn't Qwen.** Client-facing agents run only on the platform's Qwen 3.7. Claude is
-paid, and an agent built on it will spend someone else's money at the client's site. The gate
-catches this.
+**Model isn't named, or the wrong one is named.** The author chooses the model (the owner's
+decision of 7 Dec 2026). The passport states its exact name as `agent/get` returns it, and the
+agent is measured on that very model (H140). The gate won't pass a passport with no named
+model. A paid model spends money on every call: measure the input tokens of one call and
+write the number into the passport (H136).
 
 **Empty `limits`.** You need at least one honest line about what the agent does **not** do.
 This isn't a formality: a person who doesn't know the boundaries will trust the agent with

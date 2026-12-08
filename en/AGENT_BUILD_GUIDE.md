@@ -1,4 +1,4 @@
-<!-- source: AGENT_BUILD_GUIDE.md sha256:a4c19f1d0bb543b54c4249c25439d77ab6caa6080121d43eb950b44917dcb3b1 -->
+<!-- source: AGENT_BUILD_GUIDE.md sha256:d5586c779c7fa3dd50accb6026dc05af4d7c4eff9620ab0695813c679bdf4dcb -->
 
 # How to build an Extella agent
 
@@ -168,7 +168,9 @@ to every button, is there any sense in that". There is no sense, and here is the
 | the product's local server on the machine | 6 ms |
 | the core directly | ~810 ms |
 | a KV read | 1.7–2.9 s |
-| **an expert from the page to the device** | **13–17 s** |
+| **an expert from the page to the device** | **13–17 s** (measured 12 Aug 2026, path "page → OS → core → listener") |
+
+Other paths measured 1.7–9.4 s in November 2026 (H134). Design the interface for the worst case.
 
 Between the first and the last row — thousands of times. A button with an expert behind it is a button
 after which the human stares at the screen for fifteen seconds.
@@ -222,8 +224,10 @@ expert is needed at all.**
 
 This is not style, these are properties of Extella verified by fact as of 28 Jul 2026.
 
-**Platform Qwen only.** Client agents run on `alibaba` / qwen-3.7. Claude is
-paid and forbidden. The passport gate checks this.
+**The author chooses the model.** Until 7 Dec 2026 client agents had to run on the platform's
+Qwen; the owner's decision of 7 Dec 2026 lifted that requirement. The passport gate checks one
+thing: the model is stated by its real name. An agent's measurements hold for the model they were
+taken on; if the model changes, measure again (H125, H140).
 
 **Scope decides everything, `global: true` does not save you.** Every agent has its own set of available objects: the list of experts
 returns 343 records to one agent and 5096 to another. The travel agency's agent does not see a single one of its own
@@ -358,6 +362,10 @@ the account, and permissions must be cut down to that:
 |---|
 | `rules_list`, `concept_search`, `run_expert`, `check_task`, `get_default_target`, `health_check` |
 
+> Needs re-verification: according to a record in the working project this agent now has 45 tools.
+> The six-tool reference must be taken again by reading `agent/get`; until that measurement the words
+> "verified on a live product" describe the earlier state. Noted 7 Dec 2026.
+
 A product with its own memory gets `kv_get / kv_set / kv_search / kv_list`
 and `list_experts / get_expert` added. Anything beyond that — a one-line justification in the agent's passport.
 
@@ -367,6 +375,11 @@ live on 05 Aug 2026: "Kazakh Lawyer" had 16 harmless checkboxes in the list, `li
 was NOT among them — and it still called `list_agents_mcp_extella` and returned the exact
 ids of the account's agents. So checkboxes next to a blanket allowance restrict
 nothing: the client's agent effectively holds both `delete_agent` and `delete_profile`.
+
+**A blanket allowance also has a price.** Tool descriptions go to the model on every
+call. Measured 20 Oct 2026 (H136): an agent with a blanket allowance spent 63 thousand input
+tokens per call and answered in 13 seconds; with six tools the same call took
+5.5 thousand tokens and 5 seconds. A narrow set is needed both for permissions and for cost.
 
 Hence the rule: **a client agent must not have `sys__all__` / `sys__server__`**
 — otherwise a neat list of permissions is a report for us, not protection for the client.
@@ -544,7 +557,9 @@ at all.
 ## 4.4c. Waiting is visible: a button that stays silent is a defect
 
 **Owner's decision of 18 Aug 2026.** A click launches an expert. The core answers in 1.7
-seconds, an expert in 13, a call from the page to the device in 13–17. All this time
+seconds, an expert in 13, a call from the page to the device in 13–17 (measured 12 Aug 2026,
+path "page → OS → core → listener"; other paths measured 1.7–9.4 seconds in November 2026,
+H134). All this time
 the human looks at an unchanged screen. They do not read the logs and cannot know that
 work is going on: they click a second time, then a third, then decide the product is broken.
 

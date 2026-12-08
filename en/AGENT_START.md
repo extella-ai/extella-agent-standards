@@ -1,4 +1,4 @@
-<!-- source: AGENT_START.md sha256:fd91cac9de576c6f0db5c91dcfd61d651fcef65b760f50fe9315b786cfb19293 -->
+<!-- source: AGENT_START.md sha256:2c0c2506d46dcffd525e0417d323b8dc21430369eb2edb1f247b439a1364b735 -->
 
 # Agent start: one page, then by address
 
@@ -8,7 +8,7 @@ small on purpose: everything else is taken **one file at a time**, not all at on
 ## Reading rule (this is what tripped up the first external agents)
 
 **Take raw links, not GitHub pages.** Measurement 25 Sep 2026: the repository page is 497 KB of
-styling, the raw README is 31 KB. The rule corpus `DEPLOY_REQUIREMENTS.md` is 369 KB: reading
+styling, the raw README is 31 KB. The rule corpus `DEPLOY_REQUIREMENTS.md` runs to hundreds of kilobytes: reading
 it over the web truncates it, and the agent never reaches the rules. That's why the rules are
 laid out one per file — each one reads in full:
 
@@ -59,7 +59,14 @@ aren't described there. The reference's silence proves nothing. The source is th
     are configured in the Extella interface.** This is NOT "an API agent doesn't talk": per a
     training participant's report of 28 Sep 2026, after Qwen was configured in the interface
     that same agent answered. Our own probe has not confirmed it yet — so what is stated here
-    is a condition, not a ban. Experts work either way. → `rules/H107.md`
+    is a condition, not a ban. Experts work either way. The author picks the model (owner's
+    decision of 07.12.2026): it is named in the passport and measured. Measured 14.11.2026:
+    every agent of the account on the platform model answered `pro_key_required`, the reference
+    copy included. The model key is bound to each agent separately. After binding, the model
+    provider itself may refuse, and these are three different answers: HTTP 400 about the
+    account means payment at the provider, 404 means the model name does not fit the key, 429
+    means a limit. The Extella key and the code do not change.
+    → `rules/H107.md`, `rules/H125.md`, `rules/H140.md`, `rules/H142.md`
 
 ## First actions
 

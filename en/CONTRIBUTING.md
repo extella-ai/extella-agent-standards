@@ -1,4 +1,4 @@
-<!-- source: CONTRIBUTING.md sha256:c6e8a4883f599d6add19013fd5d8b79c05aae79610ab65f31f32f49b348a15f8 -->
+<!-- source: CONTRIBUTING.md sha256:82d93c9d92a71c3dac9dbe9ec698de96e85955fc8eda626ea7b8f5faf955f99a -->
 
 # How to make changes here
 
@@ -18,6 +18,10 @@ the owner decides whether to accept or reject it.
 `main` is protected: **history can't be rewritten, the branch can't be
 deleted.** The owner (admin) can merge something urgent directly — this is a
 deliberate loophole for one person, not a mode of working.
+
+A rewritten history does not recall clones already made or the commits of old merge
+requests. Everything that has been in an open repository counts as disclosed: rule
+[H162](rules/H162.md), measured 12–21.11.2026.
 
 ## What checks itself
 

@@ -1,4 +1,4 @@
-<!-- source: DEPLOY_REQUIREMENTS.md sha256:1da3e9b379c78a98b9eada7ea40ed4ffa13e9e63ef802e9a58903b07c7e99794 -->
+<!-- source: DEPLOY_REQUIREMENTS.md sha256:5f36b3addc87d8f0e55c6fe473af6066907dcfe0079c853caf6a5815d9001c72 -->
 
 # Agent requirements for a rollout to happen
 
@@ -46,7 +46,7 @@ but by the **delivery channel** — how the thing reaches the buyer:
 | Channel | What it is | Which requirements |
 |---|---|---|
 | **Page** (`page`) | an interface in the Extella web sandbox; no files on disk | A, D, E, H (+ H106: `{{app_token}}` and `app-agent/run`) |
-| **Archive + installer** | installed on the buyer's machine, lives in `~/extella_apps/<name>/<version>` | A, B, C, D, E, F, G |
+| **Archive + installer** | installed on the buyer's machine, lives in `~/extella_apps/<name>/<version>`; the data folder is separated per agent copy (H160: measured 7 Dec 2026, the files of all installed copies of one application sat in one shared folder) | A, B, C, D, E, F, G |
 | **Container** (a special case of the archive) | the installer brings up a docker container, the OS window looks into it through a proxy | same as the archive, plus `docs/DOCKER_APP_TRACK.md` |
 | **Capability** (`kind: source`) | an expert with no interface: a data source or an agent ability | A, D, E; it never has a page or an archive (see H98) |
 
@@ -76,7 +76,8 @@ data that must not leave the machine. Yes → **device-type**. (Example: the tel
 **2. Does the interface call the agent or experts live?** ~~Yes → device-type: you can't
 call an agent from the sandbox.~~ **THIS IS WRONG as of 12 Aug 2026 — the question is closed.** A page calls
 both its own agent and its experts (`app_token`, H5), and it **reaches the buyer's device**
-(H5-bis, the `device.run` permission). The only question now is the cost of the call: 13–17 seconds, so
+(H5-bis, the `device.run` permission). The only question now is the cost of the call: 13–17 seconds (measured 12 Aug 2026, on the path
+"page → OS → core → listener"; on other paths the November 2026 measurements give 1.7–9.4 s, H134), so
 **one snapshot call** instead of frequent small ones.
 
 The phrase above is kept struck through on purpose: **it's exactly what two chats used to justify halting work**,
@@ -120,6 +121,12 @@ listing, published from `agent_extella_default`, ended up with **4,518 experts a
 **A2. The source agent is created in the interface, not through the API.** An agent created through the API or by the
 store itself answers `pro_key_required` and doesn't think; one created in the interface gets the
 account's key and works. This is a platform limitation, worked around by choosing the creation method.
+**Addition 7 Dec 2026 (H125, H142): this is not enough.** Measured 14 Nov 2026: every agent of the
+account on the platform model, the reference copy included, answered `pro_key_required`. The model
+key is bound in the settings of each agent separately; a binding on a neighboring agent does not
+extend to a new one. After the binding, the model provider itself may refuse: HTTP 400 about the
+account, 401 "invalid x-api-key" or "account overdue", 404 on the model name, 429 on a limit. That
+is neither a platform refusal nor a broken agent.
 *Check:* `POST /api/agent/run` with an `input` field returns 200 with no `error.code`.
 
 **A3. The role is flashed into the source agent.** Otherwise the buyer gets the source's role: the first
@@ -154,6 +161,10 @@ install. This is now a matter of money, not tidiness.
 (`~/extella_<product>/agent_binding.json`, the `agent_id` field). Without this the panel doesn't know
 which agent to work with. *Warning:* Baga's and Predictive's passports still have the **Recruiter's**
 binding file — someone else's.
+*Caveat (measured 12 Nov 2026, H145):* a variable with the same name, `EXTELLA_AGENT_ID`, on the device
+decides on behalf of which agent the CSPL language loader fetches experts; without it the loader acts
+as the default agent. It is shared by all experts of the device: do not set it for the listener for
+the sake of one language.
 
 **B5. Dependencies are installed working around PEP 668.** On macOS with Homebrew, `pip` refuses
 system-wide; the second attempt goes into the user environment, and both attempts failing must
@@ -504,10 +515,15 @@ allow-modals allow-downloads"` — **without** `allow-same-origin`. Consequences
 
 * **you can** call the OS's own API: its CORS is explicitly set for `Origin: null` —
   verified, `access-control-allow-origin: null` comes back and
-  `x-extella-token` is allowed;
+  `x-extella-token` is allowed. Caveat (measured 19 Oct 2026, H158): the call gets through only if the
+  packager's shim has not rewritten the `/api/...` address into the page folder; the sign of a
+  rewritten address is a 405 answer;
 * **you can't** reach the desktop, `localStorage`, cookies, or an environment token;
 * **you can't** reach `localhost` — if local data is needed, the product is
   device-type (sections B–G);
+* **you can't** start a background script (Worker) from a separate file: with origin `null` the call
+  `new Worker('file.js')` ends with a `SecurityError` (measured 21 Oct 2026, H159). The Worker code is
+  embedded into the page, and then the main action is checked in the window;
 * **extensions aren't injected into the sandbox** — they're only for regular sites in the OS's browser.
   (Which means our extension shell from 10 Aug is inapplicable to page-type products in principle.)
 
@@ -524,7 +540,9 @@ A caveat from that same measurement: detailed local actions still stay in the ar
 part — the page takes a snapshot, it doesn't do the work.
 
 **How it works.** `{{app_token}}` is substituted into index — an encrypted, expiring
-capability (TTL 2 hours, refreshed by reloading the page), holding the pair
+capability (TTL 2 hours, refreshed by reloading the page; the lifetime is stated, not measured,
+and needs re-verification: one run on 7 Dec 2026 gave 44 calls without a 401 after two hours,
+noted 7 Dec 2026), holding the pair
 `{token, listing_id, expiry}`. Two narrow endpoints accept it:
 
 | Endpoint | Body | What it does |
@@ -573,7 +591,7 @@ with local data (1C, files, services) could move into the storefront.
 
 | Call from the page | Result | Time |
 |---|---|---|
-| `app-agent/run` with no pinning | **device**: machine name, id `24f37e45…`, home folder | 17.3 s |
+| `app-agent/run` with no pinning | **device**: machine name, id `<device_id>`, home folder | 17.3 s |
 | the same with `targets: [<device id>]` | **device**, the same response | 13.6 s |
 
 The measurement tool is the expert `probe_where_am_i`: it checks whether the listener's file
@@ -585,7 +603,8 @@ tells execution on the device apart from execution in the cloud with no guessing
 * **the question "does the interface call the agent or experts?" no longer determines the product's type.**
   The only thing that decides is **where the data lives** and whether it must stay on the machine;
 * products tied to a device can move into the storefront;
-* the cost of a call is **13–17 seconds** (page → OS → core → listener → back). This is the physics of the
+* the cost of a call is **13–17 seconds** (measured 12 Aug 2026, path: page → OS → core → listener →
+  back; on other paths the November 2026 measurements give 1.7–9.4 s, H134). This is the physics of the
   route: such calls are queued as a background task with a visible wait (G4), not waited on
   synchronously.
 
@@ -614,7 +633,7 @@ part must work honestly without one, not show a blank screen.
 ### H5-ter. Purchase mode decides whether the agent will be new — and this is easy to miss
 
 Observation from a measurement: after a repeat install, the page got a different `agent_id`
-(`agent_x8qw…` → `agent_3UNL…`), and the call failed with `Expert not found` — the expert stayed
+(`agent_<previous>` → `agent_<new>`), and the call failed with `Expert not found` — the expert stayed
 in the scope of the previous agent.
 
 **Correction 12 Aug 2026 (owner).** This is not automatic reinstall behavior: the purchase asks
@@ -622,6 +641,11 @@ for a mode — deploy a **new** agent or install **into an existing one**
 (`deploy_mode: new | existing` + `target_agent_id` in the API). The new agent appeared because
 the "use existing" button was not pressed. So the cause is **a mode choice,
 not an inevitability**; but this choice is made in passing, and its consequences are quiet.
+
+**Caveat 7 Dec 2026 (H154).** The `existing` mode is for updating an already installed agent,
+not for the first install. Measured 4 Nov 2026: on a first install `existing` did not carry over
+the author's instructions and tools, and reported success. The first install goes as a new agent.
+An update goes in `existing` with the identifier of the agent created at the first install.
 
 * **The product's scope does not survive an agent change.** The experts that the installer
   lays out will arrive again on their own; but everything a person or a chat put into the scope AFTER install —
@@ -642,6 +666,10 @@ accepts `name`, and returns the code in the **`expert_code`** field.
 on 13 Aug 2026; our REST canon didn't have this). The refusal looks like a problem with the expert's code,
 though the issue is the missing description — and the first thing people do is rewrite the code.
 
+**Expert parameters: one more pair of names (measured 18 Oct–20 Nov 2026, H133).** In the `expert/save`
+body the expert's parameters go in the `kwargs` field; `expert/get` returns them as `expert_params`.
+The names `params`, `expert_params` and `parameters` in the `expert/save` body give 422.
+
 You write under one name — you read under another. A cross-check written on intuition reads `code`,
 gets emptiness, and is **always green**: it will never see the discrepancy. This exact class of
 defect was caught by one of the chats in its own check. Hence: compare **by content**
@@ -661,6 +689,10 @@ And a trap when reading this field: `global: true` **does not mean "visible to a
 example — an expert with `global = True` that two other agents cannot find at all. The field states
 a property of the record, while scope decides visibility (see the canon on shadow scopes). Check
 availability by name against a specific agent, not by the flag's value.
+
+**"Expert not found" on an empty agent is not an access refusal (measured 23 Nov–7 Dec 2026,
+H157).** On an empty agent this answer means "no records". A deployment script handles the two answers
+separately: on "not found" it goes on, on HTTP 403 it stops before the write and writes nothing.
 
 ### H5-quinta. Two silent shortcut dead ends
 
@@ -748,6 +780,11 @@ the author automatically: sales are exported and paid out manually, automatic cr
 reinstalls and free listings are not charged. Hence the earlier rule about an honest
 installer exit code (B3) — it's about money, not tidiness.
 
+**It may not get as far as install at all (H155).** The symptom: it installs for the author and does
+not install on a free account, the answer is `FORBIDDEN_TIER`. A pass under a clean free account on
+2 Oct 2026: 26 of the store's 50 listings answered this way. The refusal is not visible from the
+author's account; the acceptance step is described in H45.
+
 ### H10. One listing carries BOTH an archive AND a page — this is not two products
 
 The common fork "archive or page" is actually false. One version accepts **three
@@ -773,7 +810,10 @@ the font may fail to arrive, and the text must still be readable.
 published listing ("Development on Extella," version 1.0.0). `POST /api/edit-version/{vid}`
 accepts `page` (and `archive`); `remove_page` removes it. What was confirmed in the live run:
 
-* the new text is visible in the window right away; it wasn't there before the edit;
+* the new text is visible in the window right away; it wasn't there before the edit (needs
+  re-verification: by one hearsay report, a window that is already open keeps showing the previous
+  version after the release; a live measurement of an open window before and after `edit-version`
+  is needed; noted 7 Dec 2026);
 * **the version number did not change** — no new version appeared;
 * **`Publish` is not needed again** — the listing stayed in the store;
 * nothing broke for those who already installed the product: the shortcut is the same, no reinstall is needed.
@@ -969,6 +1009,10 @@ def мой_эксперт(агент="", ключ="qwen_api_key"):
 
 **The secret is not printed anywhere** — the expert's response is seen by the chat, and the chat is seen by the person.
 
+**The secret's value is not passed as an expert parameter (H162, measured 23 Nov 2026).** Call arguments
+stay in the task log (`execution_log`) and come back in the task response. As parameters the expert
+gets the agent id and the key name, and reads the secret itself on the device.
+
 **7. For a buyer from the store,** the key is put in by the buyer themselves, into their own KV and in
 their own agent's scope. A page-type product works differently: `app_token` + the `kv.read` right via
 `app-agent/run`, where the agent is implied by the purchase. Someone else's key is not accessible from a
@@ -1010,6 +1054,7 @@ that returns `repr()` of what it received:
 | `True`, `7`, `"text"` | as sent |
 | `"False"`, `"0"` as strings | as sent |
 | `" "` (a single space) | **the default value** |
+| `null`, `[]`, `{}` (series of 18–21 Oct 2026, H133) | **do not arrive**; inside nested JSON they are kept |
 | nothing sent | the default value |
 
 **1. False and zero are indistinguishable from "not passed."** The expert cannot tell that a person
@@ -1019,6 +1064,9 @@ be the default value, and turning on something dangerous must go through a truth
 
 **2. A string made only of spaces also disappears** — beyond the AGP finding. A space as a meaningful
 delimiter cannot be passed as a parameter.
+
+**3. Empty `null`, `[]` and `{}` disappear the same way** (series of 18–21 Oct 2026, H133). Pass an
+empty value inside an object or as a string.
 
 **How to catch this yourself.** A five-line echo expert that returns `repr()` of each parameter
 is the fastest contract check that exists.
@@ -1242,6 +1290,12 @@ This is the same class as "no data is a legitimate answer": an empty answer must
 or the product will lie with its result. Related to the measurement of LLM-judgment
 reproducibility.
 
+**Addition 7 Dec 2026 (H141).** A short token ceiling is not the only source of an empty answer.
+Measured 26 Oct–14 Nov 2026: a third-party model in streaming mode gave two empty answers without a
+tool call at non-zero output tokens; a model with reasoning on by default returned an empty
+`content` until `think: false` was passed. Turn reasoning off explicitly, check the tool call in
+streaming mode, and make sure `content` is not empty.
+
 ---
 
 ### H45. STOREFRONT CHECK: verify the artifact through the buyer's eyes, not the author's
@@ -1268,6 +1322,12 @@ Two rules follow from this:
    environment masks exactly the class that kills a clean install. The check is built into
    the version-creation script (`os_app/add_os_version.py::storefront_consistency_check`)
    and won't let rollout close on a mismatch.
+
+**Addition 7 Dec 2026 (H155): an acceptance step under a clean free account.** The symptom: it
+installs for the author and does not install on a free account. The pass of 2 Oct 2026: 26 of the
+store's 50 listings answered `FORBIDDEN_TIER`, and the refusal is not visible from the author's
+account. Check the install under a clean free account too; name the plan on which the product
+installs in the listing description.
 
 This is the same principle as the `tools/bench/` test stand: proof is not "green for the
 author," but "works for the buyer on a clean machine."
@@ -1376,6 +1436,9 @@ app; the button opens a white screen with `{"detail":"No such asset"}`. Fixed in
 passes: first publish, to learn each listing's identifier, then rewrite the other links to
 absolute `/app-page/{lid}/…` and a new version. Links turn up both in single quotes and in
 nested folders — build the map from the actual file composition, not from the root.
+**A machine check is mandatory (H156, measured 20–21 Oct 2026).** The build checks, on the finished
+package and not on the source tree, that every file the page refers to is present in the delivery.
+If a file is missing, the build stops with the file name and the line of the reference.
 
 ---
 
@@ -1736,6 +1799,16 @@ instead of this is the same silent refusal.
 full directory snapshot returns 200 with no usable result, and parsing then fails on the
 page side. The threshold, in practice, is about 200 kilobytes.
 
+**The ceiling depends on the path (H133, measured 18 Oct–20 Nov 2026).** About 200 kilobytes applies to
+an answer through the window. On a direct `expert/run` to the device, answers of 163 and 308
+kilobytes arrived, while 586 kilobytes gave the refusal "Task completed but upload result failed":
+the second boundary lies between 308 and 586 kilobytes. The expert writes a large result to a file
+on the device and returns a summary in the answer.
+
+*Needs re-verification:* the measurement of 6 Nov 2026 where a handler on a server returned a
+296 KB file and allows up to 2.5 MB. Probably that is a file served by the server handler, not an
+expert's answer, and it does not contradict the ceiling. Not verified, noted 7 Dec 2026.
+
 **Workaround.** A response above the threshold gets compressed, encoded, and flagged with a
 separate field; the shell recognizes the flag and decompresses it with the browser's own
 means, inside the general wrapper-parsing loop. If an old window lacks this capability, it
@@ -1820,7 +1893,8 @@ field is not allowed in the scoped channel. `targets` is kept only when `device.
 granted separately; without it the gateway strips the pinning, and the expert goes to the
 container. The order of device determination and pinning is set by H106.
 
-**The one boundary.** `app-agent/run` has a timeout: work longer than that won't manage
+**The one boundary.** `app-agent/run` has a timeout. By measurements from the window, work is
+deferred at about the 51st second (measurements 2 Oct–27 Nov 2026, H134). Work longer than that won't manage
 to return a terminal result, and the page will get a non-terminal again. This is already
 a platform gap — a scoped task-check by `app_token` (passed on to the platform team). But
 more often the expert returns early and fast — that's an async expert, fixed by a
@@ -1999,7 +2073,9 @@ at the wrong version.
 
 **What to do.** Editing the page means changing the same version, not releasing a new
 one. Updating the purchase — only in existing-install mode, with the exact current agent
-identifier. Before and after, check the purchase's version, rights, icon, and version
+identifier. Caveat (H154): this mode is for an update, not for the first install. The first
+install goes as a new agent; otherwise the author's instructions and tools are not carried
+over, and the installer reports success. Before and after, check the purchase's version, rights, icon, and version
 count. After an authorized cleanup, the fleet shrank from 65 to 39.
 
 ---
@@ -2026,6 +2102,12 @@ an empty product: the interface loads fully, but every call answers with an acce
 refusal, and the list stays empty. An access refusal is framed as a recoverable state:
 name the required right and action, and don't turn the last confirmed snapshot into
 zeros.
+
+**Another limit that is easy to confuse with this one (H142).** Inside `agent/run` there is a
+tokens-per-minute limit at the model provider. All agents and threads of one key share it.
+Measured 15 Nov 2026: three parallel `agent/run` calls got 429, and a step took 37 and 58 minutes
+instead of 1–4. This is not the request rate limit of the core. On a key with a limit, runs go
+one at a time.
 
 ---
 
@@ -2057,6 +2139,12 @@ happened: thirteen rights simply weren't there.
 One-off agents created via `agent/create` couldn't be run: the platform returns
 `pro_key_required` for any run of an agent created via the API. That's a separate, known
 refusal unrelated to the names.
+
+**Addition 7 Dec 2026 (H125, H142).** An agent created via the API is not the only one that answers
+`pro_key_required`. Measured 14 Nov 2026: every agent of the account on the platform model, the
+reference copy included, answered this way. The model key is bound in the settings of each agent
+separately. After the binding, answers from the model provider are possible: HTTP 400 about the
+account, 404 on the model name, 429 on a limit. They are unrelated to tool names as well.
 
 **What to do.**
 
@@ -2116,6 +2204,13 @@ messaging with the shell, or KV scoped to the listing), while keeping the isolat
 | `localStorage` / `sessionStorage` | stays silent, work is lost silently | substitute → file on disk |
 | `document.cookie` | throws `SecurityError` | in-memory jar |
 | `IndexedDB` | throws `SecurityError` | polite refusal via event |
+
+**A fourth door: a Worker from a separate file (H159, measured 21 Oct 2026).**
+`new Worker('file.js')` throws a `SecurityError` with origin `null`. Three ready-made
+applications opened in the window and lost their main function there. It is covered by Worker
+code embedded into the page (a blob) or by the bridge from `templates/storage_shim.html` (details:
+`docs/DOCKER_APP_TRACK.md`, "Eleventh"); after that the main action is checked in the window.
+Sound, MIDI and external links inside a foreign frame: one-off observations, not measured (H159).
 
 **The silent door is dangerous for data, the throwing ones crash the whole app.**
 Excalidraw crashed on the very first line reading a cookie: a white screen, with the
@@ -2240,11 +2335,19 @@ HTTP 500. Structured data yields more tokens per byte, so its ceiling is three t
 Two independent findings from memory saw the refusal at ~26 and ~31 KB — their data had a
 different density. A failed write leaves nothing behind (`kv/remove` answers
 `deleted: false`).
+Needs re-verification: the name of the delete command. Here the measurement of 22 Oct 2026 names
+it `kv/remove`; on 3–4 Dec 2026 the working form measured was `kv/delete {"key"}` (H161). The two
+names were not compared on the same day; compare them with a live call on a one-off key. Noted
+7 Dec 2026.
 
 **Rule:** keep a structured KV value **under 12 KB** (headroom below 16 KB) and text under
 40 KB; split anything larger into shard keys. Confirm every write by reading it back:
 HTTP 500 on `kv/set` means "not written", not "written with an error". The boundary is known
 to within 2 KB and may move with the embedding model — re-measure when in doubt.
+
+**Parallel writes (H160, measured 2–7 Dec 2026).** `kv/set` has no version and no conditional
+write. Two parallel writes to one key both answered HTTP 200, and one change was lost. Shared
+state is kept by one writer, with a revision; details in H160.
 
 Measurement after the OS was sped up 74x (16 Aug 2026, evening): write 2.0–2.2 s, read
 1.37–1.44 s — **unchanged**. The speedup affected the shell, not the KV core; the rules
@@ -2343,7 +2446,8 @@ The platform fixed two things on the same day, and both remove limitations of ou
 **1. `allowed_origins` persists, the forwarding proxy works.** Measurement: the field is
 written and read back, `ext/fetch` to an allowed address returned content **in 1.8
 seconds**, an outside address still gets `403`. So the path "page → third-party API" is
-open — and it's **seven times faster** than a call to the device (1.8 s versus 13–17 s).
+open — and it's **seven times faster** than a call to the device (1.8 s versus 13–17 s; the
+second figure: measured 12 Aug 2026, on the path "page → OS → core → listener", H134).
 
 **2. Your own listing can be deleted even if the author bought it themselves.** The
 earlier refusal "1 buyer(s) purchased this app" referred to your own test purchase.
@@ -2670,7 +2774,8 @@ H5-bis proved the opposite the same day. I'm leaving the wording corrected rathe
 that exact phrase is what two chats used to justify stopping work.
 
 **Recruiter** can have a page-type surface, and the only question now is the cost per call: its
-screens are built on frequent calls to `rec_*`, and each one from a page costs 13–17 seconds.
+screens are built on frequent calls to `rec_*`, and each one from a page costs 13–17 seconds (measured 12 Aug 2026, on the path "page → OS → core →
+listener"; other paths and the spread: H134).
 It's worth converting as a hybrid (H10), and only after rewriting the adapter for a snapshot call.
 
 **The telecom operator's pack** stays device-only for two reasons, and neither is about feasibility:
@@ -2982,12 +3087,19 @@ instruction but a command: `tools/connect_mcp.py`. Three rules inside it:
    own agent afterwards.
    **One text for two causes:** MCP answers with the same wording both for a wrong key
    and for an empty agent header — the answer cannot tell them apart.
+   **A third cause (measured 27 Nov 2026, H123):** the same answer, and the variant
+   "Failed to resolve dependency 'user_id'", comes from a revoked key with the
+   `X-Agent-Id` header present. The link is reconnected through `tools/connect_mcp.py`.
 1-ter. **Ask REST for the cause of an MCP refusal.** Measured 28 Sep 2026: for a wrong
    key REST answers `HTTP 401 {"error":"Invalid or expired token"}`, while MCP at the
    same moment answers HTTP 200 with the text about a "token dependency". The honest
    channel exists and must be used: if REST returns 200, the key is VALID and the MCP
    headers need fixing, not the token. Retelling the MCP wording as the cause is
    forbidden — it names the wrong thing to fix.
+   A REST 401 is read by its text too (H125): "Invalid or expired token" and
+   `user_id missing` are about the Extella key; a 401 on `agent/run` with the text
+   "invalid x-api-key" or "account overdue" is a refusal of the model provider
+   while the Extella key is valid.
 1-quater. **Which tool proves it is decided by a measurement with a wrong key.**
    Measured 30 Sep 2026, a live run of the skill in a Claude Code session:
    `get_current_profile_and_agent` answers "successfully" to a WRONG key — it echoes the
@@ -3390,6 +3502,9 @@ grammar check inside a built-in handler silently stops working: a valid `SELECT`
 was rejected as "not a read query," even though the handler received it in full
 (measurement 28 Aug 2026). In handlers that travel as a string, checks are written
 as simple string operations, without regular expressions.
+A second source of backslashes was observed once, not measured (H143): `json.dumps`
+with default settings turns Cyrillic into `\uXXXX`. Call
+`json.dumps(..., ensure_ascii=False)`.
 
 The full envelope the handler receives (measured with a separate diagnostic
 language): `code` arrives **empty**; the expert's source sits in
@@ -3401,6 +3516,12 @@ Separately, about the device: the run is pinned with `targets=["<device_id>"]`
 (the identifier sits in the listener's working folder). Without pinning, the job
 goes by default routing to another device, where there is neither the container
 nor the tool, and the refusal reads as the language being broken.
+
+**A handler belongs to the device (H144, measured 26 Oct–3 Dec 2026).** Registration is
+bound to the device, not to the agent: on 20 Nov a language worked under a new agent
+without reinstalling the handler. A repeated registration under the same language
+name silently replaces the previous version for all experts of that language
+(5–6 Nov). The language name is shared on the device: give it your product's prefix.
 
 ### H69. Acceptance is passed by the final ZIP in a clean room, not the source tree
 
@@ -3461,6 +3582,12 @@ fields named in advance (the response code, the length, a specific key). The raw
 response in full, the raw environment, and full headers are not printed — not to
 chat, not to a log, not to a receipt. Whatever isn't on the whitelist is not
 output.
+
+**The ban extends to installers and install experts (H162, measured 23 Nov 2026).**
+An application installer took a token as a parameter, and over three deployments
+the value stayed in the task log (`execution_log`) three times. An installer and an
+install expert output the secret's value neither into the answer nor into the log.
+A secret is not passed as a parameter.
 
 ### H84. Acceptance of a windowed product must click through client-side surfaces
 
@@ -3859,10 +3986,17 @@ error on the first line of the container**.
 The probe that proves this (one line, reproducible by anyone): run any working expert on
 **your own healthy** machine, passing a deliberately wrong `pin`.
 
-| run on `24f37e45…` (owner's Mac, answered a second ago) | result |
+| run on `<device_id>` (the author's healthy machine, answered a second ago) | result |
 |---|---|
-| without `pin` | `{'status': 'success', 'host': 'Anvars-MacBook-Pro.local'}` |
+| without `pin` | `{'status': 'success', 'host': '<machine name>'}` |
 | `pin: "0000"` (wrong) | `[Execution Error] invalid decimal literal (<container>, line 1)` |
+
+**Correction 7 Dec 2026 (H128, measured 25–26 Nov 2026).** The probe shows the error signature, but
+it does not serve as a key check. A key written on 25 Nov after the probe "a call with `pin`
+returned the right answer" did not fit on the server. The PIN is verified locally in the app.
+After a PIN change the key is updated by hand on every device where the listener runs without the
+app. The listener version has nothing to do with it: versions 1.2.5, 1.5.2 and 1.6.0 with the
+previous key all three refused.
 
 **From this, the correct phrasing of the symptom:** the error means "**the code failed to
 decrypt on the device**." Someone else's account is just one of the causes (there, the listener
@@ -4004,10 +4138,17 @@ the body at all, the agent's owner is derived from the token. A token with no us
 token "am-deploy"); the same error as in H30 for a POST from an expert, matches
 our measurement.
 
-**Rule.** Agents are created by a user's personal token (from the OS/account). With a service
+**Rule (edition before 26 Nov 2026, read with the correction below).** Agents are created by a
+user's personal token (from the OS/account). With a service
 and global token — read and run. Don't build agent creation with a global token
 into the installer: for the buyer this will fail with `user_id missing`, and that's not a
 platform breakage, it's the wrong class of token.
+
+**Correction 7 Dec 2026 (H122, H123).** Since 26 Nov 2026 a platform key is bound to one agent.
+`agent/create` with an agent's key answers 403 "This token works only with its own agent". The
+agent is created by a person in Extella OS (a copy from `Library`, or Agent Builder). Installer
+and service code does not create an agent with a key. `401 user_id missing` has a second cause: a
+revoked key. If a key that used to work starts answering this way, the key is fixed, not the code.
 
 ### H98. THE DELIVERY SET MUST BE CONSISTENT: archive ⇄ installer ⇄ install.py at the root
 
@@ -4052,6 +4193,12 @@ is just as harmful as a miss, because a gate that lies gets disabled entirely.
 **Machine check:** `tools/check_installable.py <product folder>` — in the general run and at the
 publication stage.
 
+**Consistency covers the page's references too (H156, measured 20–21 Oct 2026).** An application was
+brought back into the suite without the folder of sets, and all 7 buttons opened an empty window
+with the text "No such asset". The build of a page application checks on the finished package that
+every file the page refers to is present in the delivery, and stops with the file name and the
+line of the reference.
+
 ### H106. THE OS PAGE CALLS THE EXPERT VIA APP_TOKEN, NOT VIA THE TOOLBAR BRIDGE
 
 **Live measurement, 22 Sep 2026, in a real Extella OS window through the debug port**
@@ -4075,7 +4222,14 @@ can't call the expert.
    keep a retry available.
 5. Request the `expert.run` and `device.run` permissions. Respect the channel's limits:
    30 calls per 60 seconds, a body up to 64 KB, an app-token TTL of two hours
-   (refreshed by reloading the window), a synchronous terminal response per H54.
+   (refreshed by reloading the window), a synchronous terminal response per H54. The
+   two-hour lifetime is stated, not measured; it needs re-verification: one run on
+   7 Dec 2026 gave 44 calls without a 401 after two hours, noted 7 Dec 2026.
+
+**A caveat about 405 (H158, measured 19 Oct 2026).** A call to `/api/app-agent/run` from a packaged
+page with the second revision of the shim gets 405 Method Not Allowed: the shim moves the address
+into the page folder. A 405 refusal is first checked as a rewritten address, and only then as a
+platform refusal.
 
 **A temporary workaround for §46 until the platform's device selection is fixed.** If
 the first call without `targets` returned `[Execution Error] ... (<container>, line 1)`, this
@@ -4109,14 +4263,14 @@ they don't replace this acceptance test.
 | the OS desktop itself | `extellaDesktop.getDeviceID()` exists, returns a UUID — but is unavailable to the app window |
 
 **The first call without `targets` — where it goes.** Measurement, 22 Sep, in a probe window
-(listing `40cf6ccf…`, expert `h106probe_where`, the same `app_token`):
+(listing `<listing_id>`, expert `h106probe_where`, the same `app_token`):
 
 | `targets` | result |
 |---|---|
 | none | `invalid decimal literal (<container>, line 1)` |
-| `39f81469…` ("Windows with 1C", listener logged into a different account) | the same error, verbatim |
-| `85800354…` (VPS) | success, `host: extella-team` |
-| `24f37e45…` (Mac) | success, `host: Anvars-MacBook-Pro.local` |
+| `<device_id>` ("Windows with 1C", listener logged into a different account) | the same error, verbatim |
+| `<device_id>` (VPS) | success, `host: <server name>` |
+| `<device_id>` (Mac) | success, `host: <machine name>` |
 
 This is the H104 signature — a computer from someone else's account, not a cloud runtime: the
 account's own code would have executed in the cloud. The platform sends the call unpinned to
@@ -4152,7 +4306,7 @@ goes to the wrong place.
   "Predictive Sales buyer's device").
 
 **Calls take DEVICE identifiers, not record identifiers.** Measurement: `targets` with
-the `target_id` of the Mac's record (`efe19380…`) → `Target efe19380… is unavailable`,
+the `target_id` of the Mac's record (`<target_id>`) → `Target <target_id> is unavailable`,
 even though the machine is on and running. The error lies: this isn't "unavailable",
 it's "wrong kind of identifier".
 
@@ -4161,7 +4315,7 @@ it's "wrong kind of identifier".
 | Who calls | What determines the machine | Measurement |
 |---|---|---|
 | `run_expert` / `/api/expert/run` with `targets` | a list of **candidates in order**, the first available one is taken | `[VPS, Mac]` → VPS; `[Mac, VPS]` → Mac; `[dead, VPS]` → VPS with no error; `[dead]` → `Target … is unavailable` |
-| the same call **without** `targets` | the account's default device | before the default was changed → VPS, after switching to the Mac → Mac |
+| the same call **without** `targets` | the default device of the agent from whose context the call goes (clarification 7 Dec 2026, H129) | before the default was changed → VPS, after switching to the Mac → Mac |
 | a product page via `app-agent/run` without `targets` | **the platform's own choice, and it differed from the default**: on 22 Sep the default was VPS, but the call went to someone else's machine (§46 of the letter); on 24 Sep — to the Mac | the platform does not document the selection rule |
 | an agent, when it calls an expert itself | **there is nothing to pin with**: `run_agent` has no `targets` parameter | the agent decides on its own; hence "works for me, doesn't work for my colleague" |
 
@@ -4171,9 +4325,9 @@ account:
 
 | agent | its default machine |
 |---|---|
-| `agent_extella_default` | VPS `85800354…` |
-| the 1C Agent's agent (`agent_9Oig…`) | Mac `24f37e45…` |
-| the guide-app's agent (`agent_HiSO…`) | Mac `24f37e45…` |
+| `agent_extella_default` | VPS |
+| the 1C Agent's agent (`agent_<id>`) | Mac |
+| the guide-app's agent (`agent_<id>`) | Mac |
 
 This explains the case in §46 of the letter: a page call without `targets` went not to
 the "account default" device, but to the default of **that app's own agent** — which at
@@ -4188,7 +4342,10 @@ specific machine must name it itself**.
 **Scopes.** Records are scoped the same way experts and keys are: `search_targets`
 without `global` returned 3 records, with `global: true` — 8. So some targets are
 visible only within the agent's scope, and some to the whole account. **The default is
-set with `set_default_target {device_id}`** — per account; in the UI,
+set with `set_default_target {device_id}`** in the context of an agent, not per account
+(correction 7 Dec 2026, H129: measurements of 19–27 Nov 2026, `POST /api/defaults/set_target
+{"target": device_id}` changed the default of one agent, and the default of the default agent
+did not change); in the UI,
 `Library → System → Devices → Change default`.
 
 **The rules that follow from this.**
@@ -4199,7 +4356,8 @@ set with `set_default_target {device_id}`** — per account; in the UI,
 2. **The list is a reservation, not "wherever."** Order matters; put the machine
    holding the data first, and a fallback second, if the work doesn't depend on the
    machine.
-3. **Don't rely on the default.** It is one per account, changes with a single click,
+3. **Don't rely on the default.** Each agent has its own (H129; the previous wording "one per
+   account" is wrong), it changes with a single click,
    and differs across call paths. A product that needs a specific machine must name it.
 4. **An agent's work cannot be pinned** — if a task must run on a specific machine, an
    expert with `targets` performs it, not "an agent that goes and does it itself."
@@ -4210,8 +4368,8 @@ set with `set_default_target {device_id}`** — per account; in the UI,
    error** — H104.
 
 **Account hygiene.** Records pile up: the owner had seven records for three live
-machines, including a dead one (`11b0c773…`, re-registered 30 Jul) and someone else's
-(`39f81469…`, a listener on a different account). Dead records aren't harmless: while
+machines, including a dead one (re-registered 30 Jul) and someone else's
+(a listener on a different account). Dead records aren't harmless: while
 such a record is alive, the platform can pick it for an unpinned call. Cleanup —
 `Library → System → Devices`, the "…" menu on the card (appears on hover); `delete_target`
 via the API didn't work on every record (§49 of the letter).
@@ -4236,6 +4394,9 @@ happen.
    file, **verified with a live call**, and only the path and a fingerprint go out. The key's value is never
    returned and never lands in the log. Live probe on 24 Sep:
    `{"подключено": true, "ответ": "HTTP 200"}`.
+   The key of an agent other than the main one is kept separately (H122: since 26 Nov 2026 a
+   key is bound to one agent): `~/.extella/agents/<agent_id>.txt`, permissions `600`. The main
+   file `~/.extella/api_token.txt` is not overwritten: the other tools on the machine use it.
 2. **Say it in one action, if it can't be done.** The button does not always reach the
    machine (a cloud container, a different default device, no `api.full` permission).
    Then the person is told exactly one step: in the app,
@@ -4248,6 +4409,8 @@ happen.
 4. **The key is never forwarded.** Not into chat, not to a colleague, not into a ticket:
    it gives full access to the account, up to deleting the agent. Every machine and
    every person has its own key.
+   Needs re-verification: the scope of a key's access after keys were bound to agents on
+   26 Nov 2026 (H122). Until measured, a key is treated as full access. Noted 7 Dec 2026.
 5. **Key ready is not connected yet (Guide audit, 26 Oct 2026).** A working link takes four
    distinct steps, each named on its own: the key is on the machine → the chosen client is
    configured (`tools/connect_mcp.py --client claude|codex`) → the client is restarted →
@@ -4256,6 +4419,11 @@ happen.
    "… (Claude Code)"); if it is missing, the next step is the official install, not a
    restart. A regular Claude chat and a cloud environment are not connected by a key on the
    computer: they have their own network and their own environment settings.
+6. **A kit for a third-party author does not count on a ready key file.** The app keeps the key
+   in memory; the file `~/.extella/api_token.txt` appears only after an explicit connection step.
+   The publication script either walks the author through issuing a key itself, or names one way
+   to get it. Otherwise it fails with "no token: ~/.extella/api_token.txt cannot be read", and
+   that affects every kit at once.
 
 **Where this already lives:** the expert — in `experts/`, the step in the connection
 installer — `tools/connect_mcp.py` (its refusal leads to the tokens screen), the
@@ -4269,7 +4437,7 @@ above.
 
 ### H109. THE KEY FOR THE STORE AND FOR THE CORE IS THE SAME ONE, ONLY THE HEADERS DIFFER
 
-**Measurement 24 Sep 2026** after reviewing someone else's chat, which got stuck on
+**Measurement 24 Sep 2026, before keys were bound to agents,** after reviewing someone else's chat, which got stuck on
 this. The same `GET /api/my-listings` on `os.extella.ai`:
 
 | what we knock with | response |
@@ -4287,6 +4455,10 @@ is: take any valid account key (a file on disk, the `EXTELLA_API_TOKEN` variable
 a person created in `Library → System → Tokens`), address the store with the
 `X-Extella-Token` header, the core with `X-Auth-Token`. Verify by fact:
 `GET /api/my-listings` on `os.extella.ai`.
+
+*Needs re-verification:* the words "any valid account key" were written before keys were bound to
+agents (since 26 Nov 2026, H122). Whether the store accepts the key of any agent of the account
+has not been measured. Noted 7 Dec 2026.
 
 **The price of the earlier misconception — the client's paid-for learning.** An
 external chat read in our own runbook that "the personal OS token lives in
@@ -4739,6 +4911,9 @@ three agents from three purchases (§55).
    read back — the state is "unconfirmed", not "success".
 2. **Installed** — the buyer has EXACTLY this version. A product with an agent is not blindly
    reinstalled until the platform names the repeat-purchase contract.
+   Clarification 7 Dec 2026 (H154): the update contract is visible in the storefront code
+   (measured 20 Oct 2026): `deploy_mode: existing` with the identifier of the installed
+   agent. The contract of a repeat install with an empty body remains unproven.
 3. **Working** — the person opened the window and got a result on their own data. Only
    acceptance proves this, not the publish and not the install.
 
@@ -4804,3 +4979,1548 @@ the canon in Russian.
    mirror of a DIFFERENT document is still caught as leading elsewhere.
 
 Held by `tools/check_english_route.py`.
+
+### H122. A KEY IS BOUND TO ONE AGENT: EVERY AGENT GETS ITS OWN KEY
+
+**Measured 26–27 Nov 2026.** Until 25 Nov one account key worked with any agent. Since
+26 Nov a platform key is bound to one agent. A request with another agent's
+`X-Agent-Id` gets HTTP 403 and the text "This token works only with its own agent",
+for reads and for writes. A check on 27 Nov with empty requests under two keys:
+`agent/create` answers 403, creating a profile answers 403, adding an agent to an
+existing profile answers 422 (the right is there, the body is empty), the agent list
+shows only the key's own agent. The MCP tool `create_agent` answered "rejected the
+credential". Services that used a shared key on behalf of different agents stopped.
+After a separate key was issued for the new agent, its parameters were read and
+16 experts were moved and read back.
+
+**Norm.**
+1. Every agent gets its own key. A person issues the key in Extella OS:
+   `Library → Tokens`, choosing the agent.
+2. A person creates the agent in Extella OS (a copy from `Library` or Agent Builder).
+   Installer and service code does not create an agent with a key: the answer is 403.
+3. The main agent's key is stored in `~/.extella/api_token.txt`. The key of any other
+   agent is stored in a separate file `~/.extella/agents/<agent_id>.txt` with mode
+   `600`. The main file is not overwritten: the other tools on the machine use it.
+4. A service that works on behalf of an agent gets the key of exactly that agent.
+5. A 403 with the text "This token works only with its own agent" means "the key of
+   another agent". The key or the header is changed, not the code and not the rights.
+6. Access to an agent is checked by reading its parameters with this key before the
+   first write.
+
+Seen once, not measured: an expert saved on behalf of one agent is not visible to a
+new agent; a product's programs are saved on behalf of the product's agent (H43, H59).
+
+Corrects: `DEPLOY_REQUIREMENTS.md`, H97, "Agents are created with the user's personal
+token".
+Corrects: `SYMPTOMS.md`, the `agent/create` row, "create with a personal token".
+Extends H108, H109.
+
+### H123. A REVOKED KEY LOOKS LIKE AN UNRELATED ERROR: KEY INVENTORY AND SERVICE ROUND
+
+**Measured 27–29 Nov 2026.** Keys were reissued on 24 Nov. Five services on one server
+held the same key, and it was not replaced. From 26–27 Nov all five were failing, and
+this was noticed on 29 Nov: the pages still opened. A public demo page got
+`401 user_id missing` when saving a program, and the next step showed the person "save
+the program before running it". A neighbouring service answered "Authentication
+required". MCP tools on the revoked key answered "Failed to resolve dependency
+'token'" (`create_agent`, `get_agent`) and "Failed to resolve dependency 'user_id'"
+(`add_target`, twice); after reconnecting, `add_target` worked. During a publication
+on 27 Nov the tool took an old store key from the key folder before the working one
+and got "invalid key"; after the old file was renamed, the publication went through.
+
+**Norm.**
+1. Every live service has its own key, bound to its agent (H122). One key for
+   several services means they all fail at once when it is revoked.
+2. An inventory is kept: which key is in which service and in which settings file.
+   On reissue the key is replaced in all places from the inventory at once.
+3. After the replacement every service is checked by a real run of its main
+   operation. A page that opens does not prove the key works.
+4. A `401 user_id missing` or "Authentication required" answer with a key that used
+   to work means a revoked key. The key is fixed, not the code and not the containers.
+5. The window and the service show a 401 to the person as "the key is no longer
+   valid, issue a new one". The secondary error of the next step is not shown in
+   place of the cause.
+6. An MCP answer "Failed to resolve dependency 'token'" or "'user_id'" with the
+   `X-Agent-Id` header present means a key the platform no longer accepts. The
+   connection is redone with `tools/connect_mcp.py`, dead connections are removed.
+7. Before a publication the key is checked with a reading call. A key that no longer
+   works is not deleted but renamed with a date, so that a tool does not take it first.
+
+Seen once, not measured: the window of an app installed before the reissue shows 502
+with a nested `401 user_id missing`; reinstalling as a fix has not been verified.
+
+Extends H97, H81, H108, H41.
+
+### H124. A DEVICE RUN WAITS FOR THE OWNER'S PERMISSION: AUTOMATION NEEDS ITS OWN AGENT
+
+**Measured 26 Nov–6 Dec 2026.** The procedure was read in the listener code and
+confirmed with control calls. Listener version 1.5.0 asks the device owner before a
+task from another account, version 1.6.0 also before the owner's own tasks: once per
+agent, with the answer "Always for this agent". For the default agent the question is
+asked on every run, it has no permanent permission. Without an answer the task is
+closed with the text "declined — the device owner did not answer in time". After the
+app window was moved to a separate agent, the device stopped asking again. On a device
+without a screen the service waits for the answer `allow`, `deny` or `trust` and
+declines the task after 2 minutes. The answer `trust` was given on 28 Nov, after it
+26 tasks were accepted without a question. On 1 Dec, after the machine was switched
+on, the service asked again about the program language ("CSPL fython is new for this
+agent") and declined the task after 120 seconds; on 6 Dec the refusal repeated.
+
+**Norm.**
+1. Automation, schedules and demos are run by a separate product agent, not by the
+   default agent. The owner grants the separate agent permission once.
+2. The first run of a new agent and the first run of a new program language on a
+   device is done with the device owner present: the question needs a person's answer.
+3. Trust (`trust`, "Always for this agent") is granted only by the device owner, by
+   the owner's direct decision. Product code and the agent do not answer for the owner.
+4. On a device without a screen the owner sets up how the question is answered
+   before automation starts, and this setup is checked with a control call.
+5. After a device restart a control call is made: the permission may have been
+   requested again.
+6. The answer "declined — the device owner did not answer in time" means "no
+   permission", not a code error. The window shows it as "the device is waiting for
+   the owner's permission" and says where to answer.
+
+Seen once, not measured: a task from an agent new to the device stops at the
+permission window, and a run with no person at the screen hangs.
+
+Extends H104, H107.
+
+### H125. THE MODEL KEY IS BOUND TO THE AGENT; A PROVIDER REFUSAL IS NOT A PLATFORM ONE
+
+**Measured 7–14 Nov 2026.** On 7 Nov the providers of the platform models answered
+"invalid x-api-key" and "account overdue". On 8 Nov `agent/run` answered 401 for two
+agents, including the default agent; an agent with a model on the author's own key
+answered in 1.9 seconds. On 14 Nov all agents of the account on the platform model,
+including the reference copy, answered `pro_key_required`. After the platform key was
+switched on, the provider itself refused ("overdue-payment"). A fifth agent again
+answered `pro_key_required` until the model key was bound in the settings of exactly
+that agent. An agent created by copying the default agent had empty instructions, no
+tools and a model left over from the template.
+
+**Norm.**
+1. The author chooses the agent's model (owner's decision of 7 Dec 2026). Two
+   conditions are mandatory: the model is named in the agent passport exactly as
+   `agent/get` returns it, and the agent on this model is measured with a real run.
+2. The model key is bound in the settings of each agent separately. A binding on a
+   neighbouring agent does not extend to a new one.
+3. After creating an agent, changing the model or changing the key, an idle
+   `agent/run` call is made and the answer is read in full. The agent is ready when
+   the answer text arrives without `error.code`.
+4. Refusals are told apart by their text. `pro_key_required` means "this agent has no
+   model key". A 401 with the text "invalid x-api-key" or "account overdue" means a
+   refusal by the model provider, while the Extella key is valid. A refusal of the
+   Extella key is described in H123.
+5. When the provider of a platform model refuses, the code and the Extella key are
+   not changed. The verified workaround: an agent with a model on the author's own key.
+6. A copy of the default agent is checked by reading `agent/get`: the instructions,
+   tools and model are set by the author and are not left over from the template.
+
+Seen once, not measured: reasoning parameters that work for one model of a family
+give 400 on another model of the same family; they are changed together with the model.
+
+Corrects: `README.ru.md`, "Customer agents — only the platform's Qwen model".
+Extends H31.
+
+### H126. AN EXPERT PROGRAM ALWAYS RETURNS A RESULT: EXIT WITHOUT ONE CRASHES THE LISTENER
+
+**Measured 28 Nov 2026.** Listener version 1.6.0 (and Extella Worker 1.2.1, built on
+the same package) crashes with an unhandled `EOFError` when an expert program ends
+without a result: it exited through `sys.exit(0)` or was stopped from outside.
+One server logged 18 `EOFError` entries and 28 service restarts in a day, the
+neighbouring one 0 and 0. A second measurement counted 14 stops on a server and at
+least 6 on a cloud machine in a day; in 4 cases out of 5 the process hung instead
+of exiting. The service still reported `active`, while the device ran no tasks
+from 14:05 to 16:13 UTC. A probe with `sys.exit(0)` reproduced the crash. The log
+shows `EOFError`, sometimes preceded by `{"error": "no stdin"}`. The agent sees
+timeouts and "Target is unavailable". A local 4-line patch produced the refusal
+"program exited without returning a result" in 2 seconds instead of a 51-second
+wait, but a package update overwrites it. Version 1.6.0 was the latest on the day
+of the measurement and does not contain a fix.
+
+**Norm.**
+1. An expert program does not call `sys.exit()` and returns a value on every
+   branch. A refusal is also returned as a value with the reason in words.
+2. The service state `active` does not prove that the device runs tasks. Only a
+   one-line control expert that returned the expected answer proves it, for
+   example `[1, 2, 3]`.
+3. A device with long runs has a watcher: a service that reads the listener log
+   and restarts the listener after a crash. In the measurement the watcher brought
+   the listener back in 3 seconds.
+4. The bench runs the control expert before every task. On a refusal it restarts
+   the listener, and after three failures in a row it stops.
+5. A measurement taken on a device that was not running tasks at that time is
+   invalid and is repeated.
+
+### H127. A DEVICE DOES NOT STOP AN ABANDONED COMPUTATION AND RUNS CALLS ONE AT A TIME
+
+**Measured 14–28 Nov 2026.** When an expert does not finish in about 50 seconds, the
+platform answers `deferred`, and the computation on the device continues. Every
+repeated call leaves one more process. Found: 13 abandoned computations on a
+workstation at 25 times the usual load; 21 processes on the 2 cores of a server; an
+agent program took 1.6–1.7 GB out of 2 GB, and the system stopped it together with
+the listener, seven restarts in one evening. In another measurement four programs
+each held a whole core, the oldest was 24 minutes old, and one program took 15.8 GB
+of memory. After a 7-minute program the agent run was listed as running for 23
+minutes without a single action.
+A watcher that excluded the listener by command line did not stop any of three
+computations in two and a half hours: the listener spawns computations by copying
+itself, and their command line is the same.
+Device queue: 1 call took 2.78 s, 2 simultaneous calls 4.30 s, 4 took 5.61 s,
+8 took 8.80 s, zero refusals. The limit is about 0.85 calls per second. Spreading
+a batch over two devices with 4 threads each cut the run from 10 hours to half an hour.
+
+**Norm.**
+1. The time limit and the loop exit are built into the expert program itself.
+   A refusal by the limit is returned to the agent in words.
+2. After a `deferred` answer the result is polled by `task_id`. A repeated call of
+   the same computation starts a second process.
+3. Acceptance stops calling after three timeouts in a row.
+4. A device with agents runs a cleanup of old task processes and a memory limit
+   for the listener. In the measurement, a cleanup every 20 seconds for programs
+   older than 400 seconds and a 30-second limit per program helped.
+5. The watcher tells the listener from its computations by process number, not by
+   command line. The watcher is tested on a real child computation.
+6. One device receives no more than 4–5 parallel threads. A batch run is sped up
+   by spreading it over devices. A fan of small calls is dispatched inside one
+   expert on the device.
+7. A measurement does not run together with a working agent on the same model
+   key: the model provider answered 429 already at three threads.
+
+Seen once, not measured: an expert call hung for 50 minutes against a usual answer
+of 4–11 seconds, and a program started by a button ran for 19 hours at 97 % CPU.
+A client-side time limit per call and resuming the batch from the break remove this.
+Extends H58 and H61.
+
+### H128. A LISTENER ON A SERVER: VERSION PINNED, KEY UPDATED AFTER A PIN CHANGE
+
+**Measured 24–28 Nov 2026.** After a PIN change the application passes the new key
+to the platform by itself. A listener started as a service on a server without the
+application stays with the old `--crypto-key` and stops decrypting code. The last
+successful decryption on the server was on 24 Nov at 19:29, the PIN was changed at
+about 20:06. The control expert "return [1,2,3]" answered correctly in 4 seconds on
+the workstation, both servers returned a parse error in the first line of the
+container. The listener log showed "Decryption failed: Invalid padding bytes".
+Versions 1.2.5, 1.5.2 and 1.6.0 with the previous key all three failed. After the
+correct key was set, the answer `[1,2,3]` came three times out of three.
+In the same days a service with no version specified moved by itself from 1.2.5 to
+1.5.0 on the restart of 25 Nov, later to 1.6.0. The version was not the cause, but
+the coincidence cost a day of searching. The key written on 25 Nov after the probe
+"a call with `pin` returned the right answer" did not fit on the server; after the
+PIN was verified locally in the application the key fitted at the first attempt.
+The previous service had the key in its command line, visible in the process list;
+after the move to a file it is no longer there.
+
+**Norm.**
+1. The listener service on a server starts with a pinned package version. The
+   version is updated by the author's decision, not by a restart.
+2. The PIN change procedure includes a round of all devices where the listener
+   works without the application. On each one the key is updated by hand and
+   checked with a one-line control expert.
+3. The PIN is verified locally in the application under the account it is
+   currently running as. An expert call with `pin` in the request does not serve
+   as a key check.
+4. The key is not placed in the service command line. It is kept in a file that
+   only the service user can read.
+5. Before the key or the start method is changed, a copy of the previous service
+   settings is saved. The previous service is disabled but not removed until the
+   new one has passed the control expert.
+6. On a floating parse error in the first line of the container, the key is
+   checked first and the listener version second.
+
+Seen once, not measured: a second listener without a pinned version ran on a
+server for almost two days. Server acceptance checks that the machine has exactly
+one listener.
+Extends H104. Corrects: DEPLOY_REQUIREMENTS.md, H104, the probe by a call with a
+wrong `pin` is described as a reliable key check.
+
+### H129. THE DEFAULT DEVICE IS PART OF THE AGENT CONFIGURATION
+
+**Measured 16–27 Nov 2026.** Every agent has its own default device. An expert call
+inside an agent turn without `targets` goes to it. Two agents with byte-identical
+instructions behaved differently: the first had no device set, the second had the
+author's workstation. The first finished a task in 5–16 minutes, the second did not
+finish any of five. A day of measurements had to be written off. An agent created
+in the application received the creator's machine as its default. Acceptance
+called a server while the agents checked themselves on the workstation, and the
+zeros in the report came from acceptance.
+On 19 Nov the check ran on the author's laptop: two tasks completed in the second
+the laptop woke up, and in the same minutes runs ended with "Agent run timeout".
+The share of night failures was 6–20 %. After `POST /api/defaults/set_target
+{"target": device_id}` with the server identifier, probes without `targets` went
+to the server, a live request to the agent completed in 24 seconds, and the
+default of the default agent did not change. On 16 Nov a long run broke with HTTP
+500 "Target <id> is unavailable": the server went offline. The expert was switched
+to another device, it answered in 3.4 seconds, and the run was started again.
+A device that had been silent for seven weeks answered with the same refusal.
+
+**Norm.**
+1. The agent passport and a comparison of two agents include the field "default
+   device". Agents with identical instructions and different devices are different.
+2. An agent that works on a schedule or unattended has an always-on device as its
+   default, not the author's laptop.
+3. Acceptance calls the same device the agent works on.
+4. After the default is changed, a build that needs a specific machine is called
+   with explicit `targets`.
+5. A run of many hours has a spare device in `targets` in advance and saves its
+   progress so that it can resume from the break.
+6. A device that has been silent for weeks is checked with a separate call first.
+7. A shared device used by others is not restarted without its owner.
+8. When a listener is moved to another machine, a list is made of the agents and
+   rules where the device identifier is written. The new machine has a different
+   identifier, and agents with the old one stop running without a message. Site
+   addresses are switched last.
+
+Extends H107. Corrects: DEPLOY_REQUIREMENTS.md, H107, norm 3 "There is one per
+account" and "`set_default_target` is per account".
+
+### H130. THE LISTENER ENVIRONMENT IS NOT THE AUTHOR'S ENVIRONMENT
+
+**Measured 3–14 Nov 2026.** On a server the listener ran as a separate user with
+its own home directory. The path "~" in an expert pointed there, not to the
+administrator's directory. The system `python3` on the server lacked the required
+packages (`numpy`), so the path to the handler interpreter is written in its
+settings file. The installer from a release completed in 20 seconds after two
+fixes: a permanent Python was chosen instead of a temporary cache, and the listener
+environment was cleaned (`PYTHONNOUSERSITE`). On a Mac the listener `PATH` has no
+Homebrew directory. A dependency declared through `include` was installed in 43
+seconds. The file with an external service key was missing for the listener on the
+server, although it existed on the author's machine.
+
+**Norm.**
+1. An expert does not rely on the author's home directory, `PATH` and packages.
+   Expert files on a server are checked as the service user.
+2. Scheduled jobs are placed in the schedule of the service user.
+3. The installer chooses a permanent interpreter and writes its full path into
+   the handler settings. The system `python3` is not treated as the working one.
+4. Expert dependencies are declared through `include`. External programs are
+   called by full path.
+5. Secrets and settings files are checked on every device separately. A missing
+   file is returned as a refusal with the reason in words.
+6. A build is checked on every type of device where it will be run.
+
+Seen once, not measured: the listener passes its own Python environment variables
+to child processes, and an external interpreter does not find its packages;
+a repeated code install overwrote device settings (font paths), and a build on
+the server took 10 minutes against 2 minutes on a Mac.
+Extends H68 and H91.
+
+### H131. THE 120-SECOND AGENT RUN LIMIT IS A DEFAULT; BACKGROUND EXISTS, CANCEL DOES NOT
+
+**Measured 13 Nov – 28 Nov 2026.** An agent run through `/api/agent/run` was cut off at
+exactly the 120th second with the answer "Agent run timeout": 11 refusals in 62 runs in
+one series, 2 of 10 and 2 of 32 in two others. A request with a single expert save took
+from 21 to 80 seconds by itself. The limit turned out to be a default value: the
+`run_timeout` parameter accepts up to 3600 seconds, and a 214-second request finished
+under a limit of 600. A run with `"background": true` answered in 0.7 seconds and
+returned a `task_id`. The status is served by `POST /api/agent/run/status`; `GET` on
+the same address answers 405. The variant with `async: true` and `/api/task/check` does
+not work. There is no cancel request: the API description lists 82 addresses, and three
+trial cancel addresses answered 404. Thirty abandoned background runs lived from 7
+minutes to 4 hours, median 1.5 hours; `run_timeout: 300` did not stop a background run.
+The runs kept saving experts: one expert changed twice within 30 seconds during
+acceptance. A synchronous run with a limit of 60 seconds received "Agent run timeout"
+at the 61st second, and launches on the device stopped. The output token counter in the
+response showed about 90 for 3–10 thousand characters of written code.
+
+**Norm.**
+1. Set `run_timeout` explicitly for a long run, up to 3600 seconds.
+2. Turn on a background run with `"background": true`. Read the status with POST at
+   `/api/agent/run/status?task_id=<id>` with the body `{"task_id": "<id>"}`: the number
+   is needed in both places. The agent's answer is in the `response` field.
+3. The poller records a refusal the same way as a success: the response code and body.
+4. Run tasks that follow one another on the same device synchronously with a limit:
+   the platform cuts such a run off by itself. A background run cannot be stopped, and
+   it overlaps the next task.
+5. The runner has its own waiting limit. Accept the result when the expert has not
+   changed for 10 minutes and `updatedAt` is the same before and after acceptance. On a
+   retry, change the name of the delivered expert so that the earlier job does not
+   write into the new one.
+6. After a dropped connection, check the artifact first: the modification date and the
+   agent's list of experts. Send the same job again only after this check.
+7. Do not quote the cost of agent work from the token counter: check the model bill.
+
+Seen once, not measured: a retry after a drop created a second parallel run; the
+connection dropped at the 274th second with no answer; the `model` field in the response held the agent
+identifier, not the model name.
+
+Corrects: `EXTELLA_AI_ONBOARDING.md`, section 4, item 4 and the EXT-9 table row, which
+say "`background: true` in agent/run is ignored". Extends H58.
+
+### H132. THE AGENT SPLITS LONG WORK INTO CALLS: WRITE, START, ASK FOR STATUS
+
+**Measured 3 Nov – 4 Dec 2026.** In one call the agent searched for knowledge, wrote a
+program and waited for a render. Three runs in a row ended with the 120-second timeout,
+although the agent wrote the program in 30–40 seconds and the render of a 44-second
+clip took 62 seconds. The call contained 8 concept searches. After the split, the
+"write" call took about 36 seconds, the "start" call about 7 seconds and returned a
+task number; the agent fit three times in a row. In another measurement the agent
+polled the status of a long task itself and hit the 25-step limit after the work had
+already started. The cutoff repeated because of the trailing step "save the result as
+an expert and a concept". After the rule "return the task number and stop", a 43-line
+story was assembled in 42 seconds. In unattended runs on 25 Nov and 2 Dec the agent
+showed a question window and waited for an answer. Given the direct request "ask no
+questions", an agent on a small model still showed a window with two options. Calls on
+2 Dec hit a 241-second limit with the question window open; how many calls were waiting
+for that answer was not measured.
+
+**Norm.**
+1. The "write" call: the agent reads the rules, makes one or two searches, saves the
+   program and checks it.
+2. The "start" call: the expert starts the work in the background and returns the task
+   number at once.
+3. The "status" call is separate. An agent that started a long task returns the number
+   and stops; it does not poll the status itself, because every poll spends a step.
+4. Limit the number of concept searches in the instructions; merge related concepts.
+5. Remove optional trailing protocol steps or raise `recursion_limit`.
+6. In an unattended run, turn the `ask_user` tool off for the agent instead of asking
+   for it in the task text. When something is unclear, the agent decides by itself and
+   writes the decision into the report. Otherwise the call waits for an answer until
+   the time limit, and any answer becomes a human hint and spoils the measurement.
+
+Extends H54 and the section "Asking a human: Question API and `ask_user`" in
+`EXTELLA_AI_ONBOARDING.md`.
+
+### H133. THE AGENT CARRIES NO DATA: THE EXPERT READS ITS INPUT, WRITES BIG OUTPUT TO FILE
+
+**Measured 18 Oct – 20 Nov 2026.** The agent passed an order to the expert as a JSON
+string: in five orders the string broke off at the 394th character, and the total was
+39 of 50. After passing it as an object the total became 49 of 50; the agent spoiled
+one order itself by rewriting the route over the expert's correct answer. Where the
+model does not retell numbers, the total was 50 of 50. A 62-kilobyte input hit
+`max_tokens` 4000: the tool call was not sent, and the run finished with the status
+`completed` and no error. On the external call path `0`, `false`, `""`, `null`, `[]`
+and `{}` do not reach the expert; nested JSON keeps these values. On a direct
+`expert/run` to a device, answers of 163 and 308 kilobytes arrived in 6.6–7.3 seconds,
+and 586 kilobytes gave "Task completed but upload result failed". After the switch to
+reading by path the summary took 10–16 kilobytes, and four experts matched the
+reference. In the `expert/save` body the names `params`, `expert_params` and
+`parameters` gave 422; with `kwargs` the expert was saved.
+
+**Norm.**
+1. The expert reads large input itself by a path on the device. The agent calls it
+   with empty or short parameters.
+2. Pass a short structure as an object, not as a JSON string. Make the parsing in the
+   expert tolerant of extra text.
+3. The agent passes the expert's answer on without retelling it. Require the agent to
+   answer in JSON only, without explanations.
+4. The status `completed` does not prove that the expert was called: check the call
+   trace.
+5. Pass an empty value (`null`, `[]`, `{}`) inside an object or as a string.
+6. The expert writes a large result to a file on the device and returns a summary in
+   the answer. The answer ceiling depends on the path: about 200 kilobytes through the
+   window (H40), between 308 and 586 kilobytes on a direct `expert/run`.
+7. Pass expert parameters in the `expert/save` body in the `kwargs` field;
+   `expert/get` returns them in the `expert_params` field.
+
+Extends H29 (the list of values that get lost), H40 (the ceiling on the second path)
+and H5-quater (one more pair "you write under one name and read under another").
+
+### H134. CALL TIME IS WRITTEN WITH DATE, PATH AND SPREAD; "DEFERRED" IS NOT AN ANSWER YET
+
+**Measured 2 Oct – 27 Nov 2026.** The canon holds two figures for a call to a device
+with no date and path next to them: 5–9 seconds and 13–17 seconds. Measurements showed
+otherwise. 2 Oct: of the 7–9 seconds of a call the handler took 0.07 seconds, the
+service queue about 3.6. 8 Nov: 75 expert calls on a server, median 1.7 seconds, worst
+2.9. 15 Nov: a call from a server took 1.7 and 2.2 seconds, from a laptop 3.4, in the
+cloud through REST 6–7; search 2.7–3.1, save 4.4, a run on the laptop 9.0–9.4. 23 Nov:
+a full round trip took 3.0–6.4 seconds with 0.011 in the handler. 27 Nov: the platform
+answered in 50 seconds each time with 0.044 in the handler. The answer through the
+platform matched a local run of the same code byte for byte; 153 plans of 153 gave the
+same outcome. A long `expert/run` returned `status: success` and
+`result: "deferred, use task_id as reference"` at 50.9 seconds. A client that took this
+for a result lost 7 orders of 37; after the fix all 7 were correct. A window wrote "no
+connection to the device" while the connection was alive: the job number arrived in one
+of three envelope forms, and the window did not recognize it.
+
+**Norm.**
+1. Write a time figure with the measurement date, the call path (page, REST, cloud),
+   the number of calls, the median and the worst value.
+2. Design the interface for the worst case. Do not promise speed outside: the outcome
+   is the same as with code without the platform, and the time is longer.
+3. Gather many small calls into one expert on the device.
+4. The answer `deferred` is neither a result nor an error. Poll `/api/tasks/check` by
+   `task_id` until `result` appears, and set your own waiting ceiling.
+5. The page looks for the job number in any envelope form and waits for the job before
+   it writes "no connection". In the measurement, polling for up to three minutes was
+   enough.
+6. Control and repeat runs may be done on a local copy of the expert after its answer
+   has been checked against the answer from the device.
+7. Before naming the platform as the cause, check your client and the machine load.
+
+Corrects: `AGENT_METHOD.md`, section 5 ("one call to a device takes 5–9 seconds"),
+`README.ru.md`, `AGENT_BUILD_GUIDE.md` and `PROMPT_UPDATE_AGENT.md` ("13–17 seconds"):
+the figures need a date and a path. Extends H17, H54 and H113.
+
+### H135. AN EXPERT WITHOUT FILES RUNS IN THE CLOUD: NOT EVERY CALL NEEDS `targets`
+
+**Measured 19 Nov – 20 Nov 2026.** Three experts of three different products were
+called through REST `expert/run` with the `X-Agent-Id` header and without `targets`.
+All three ran in the cloud, with no device and no listener. The first finished in 3.2
+seconds, and the result fingerprint matched the local replay. The second computed for
+about 6 seconds per call and gave 849.9 against the recorded 849.9, and an incorrect
+plan received a refusal with a reason. The third, 184 kilobytes in size with data
+inside the code and modes in one file, gave 220.0 and 904.1, as in the record of the
+local loop: the briefing, the check verdict, the score and the log recount matched. One
+more cloud expert fetched data from the external network in eight threads. The current
+canon requires passing `targets` always and says nothing about such execution.
+
+**Norm.**
+1. Build a product for a buyer without a device as a self-contained expert: the data is
+   in the code, the expert reads no files, the expert function stands first in the
+   file.
+2. Save such an expert in the scope of the product agent and call it with `X-Agent-Id`
+   and without `targets`.
+3. Always pass `targets` when the expert needs files, programs or data of a device.
+   Without `targets` such a call goes to the cloud, where they are absent.
+4. Check a deterministic expert by the result fingerprint: the cloud run must give the
+   same fingerprint as the local one. A mismatch counts as a defect.
+5. Allow seconds for a cloud call: from 3.2 to 7 in the measurements.
+
+Corrects: `AGENT_METHOD.md`, section 5 ("always pass `targets`"): the rule holds for
+experts that need a device. Extends H43 and H107.
+
+### H136. EVERY AGENT CALL PAYS FOR THE INSTRUCTION CORE AND THE TOOL DESCRIPTIONS
+
+**Measured 20 Oct – 2 Dec 2026.** The platform's instruction core takes about 109
+thousand characters (about 30 thousand tokens) and goes to the model on every agent
+step. Tool descriptions are also part of every call. On 20 Oct 2026 an agent with
+blanket access to the platform tools spent 63 thousand input tokens per call (52
+thousand from cache) and answered in 13 seconds. With six tools the same call took
+5.5 thousand tokens and 5 seconds. The standard set: 44 tools and 33 kilobytes of
+descriptions against 6 tools and 3.2 kilobytes. An agent without the core received
+916 input tokens; an agent without tools received 306 tokens and answered in 1.8
+seconds. On 3 Nov 2026 a run of 12 steps took about 291 thousand input tokens: the
+first step 10.9 thousand, the last 37.6 thousand. The platform showed the usage of
+the last step only. On 2 Dec 2026 four agents copied from the base agent spent 55–83
+thousand input tokens per run; an agent created through the API spent about 22
+thousand. With a provider limit of 125 thousand tokens per minute, about two runs
+per minute went through. The limit is shared by all agents of one key. A single
+agent answered in 5–14 seconds, an agent calling an agent in 8–25 seconds, two
+agents in 16–149 seconds with a median of 28 seconds. The lead agent called the
+subordinate three times instead of two. The token counter showed the lead agent only.
+
+**Norm.**
+1. Before release, measure the input tokens of one agent call and write the number
+   into the agent passport. Without this number the cost of the product is unknown.
+2. Leave the agent only the tools the task needs. A narrow set is needed both for
+   permissions (H31) and for cost: tool descriptions are paid for in every call.
+3. Create a separate agent for measurements and mass calls: its own short
+   instruction and five or six required tools.
+4. If the agent runs on the key of your own provider, calculate the tokens-per-minute
+   limit: multiply the input of one step by the number of steps and by the number
+   of simultaneous users. All agents of that key share the limit.
+5. Take the total usage of a run from the provider's metrics. The platform shows the
+   usage of the last step and of the lead agent only.
+6. Do not put an "agent calls agent" chain into a live demo without a time reserve:
+   the measured spread was from 16 to 149 seconds.
+7. The author chooses the agent's model (owner's decision of 7 Dec 2026). There is
+   one requirement: the model is named in the passport exactly as the platform
+   returns it, and the measurements are made on that model.
+
+Extends H31. Corrects: AGENT_BUILD_GUIDE.md, "Только платформенный Qwen".
+
+### H137. ALL AGENT RULES GO INTO EVERY CALL: FEW RULES, FOREIGN ONES FILTERED OUT
+
+**Measured 8 Nov – 4 Dec 2026.** The platform puts all rules visible to the agent
+into the context of every call; calling `list_rules` is not needed for that. On
+4 Dec 2026 an agent quoted its rules word for word without a single tool call. The
+call input was 46,146 tokens with 232 rules and 18,990 tokens after 200 of its own
+rules were deleted. The platform rejected the 233rd rule: `rules/add` returned HTTP
+500 "Rules limit exceeded". The limit was made up of 32 system rules and 200 own
+rules. On 8 Nov 2026 `/rules/list` returned 45 rules, 13 of them the agent's own.
+Among the foreign ones was the rule "the first action is always list_rules", and a
+small local model with a 4096 window went into a loop: 0 out of 50. With its 13 own
+rules the same model scored 5 out of 50. With 32 foreign profile rules the result
+was 0 out of 47: the model wrote a retelling instead of JSON. For an agent on a
+cloud model the input was 19–22 thousand tokens per call, of which about 18 thousand
+were the 32 profile rules and the tool descriptions. On the same day the rules
+appeared in the prompt only after the platform tools were connected to the agent. On
+9 Nov 2026, of two contradicting rules the model followed the last one in 18 cases
+out of 18.
+
+**Norm.**
+1. Treat a rule as a paid line: it is paid for on every agent turn. Keep the rules
+   few and measure the call input in tokens after every addition.
+2. In measurements and for agents on a small model, leave only your own rules.
+   Filter out the shared profile rules.
+3. A rule that has to change is replaced by an update (`rules/update`); do not add a
+   new one next to it. Of two contradicting rules the last one is followed.
+4. Do not rely on rules for an agent without platform tools: in the measurement of
+   8 Nov the rules did not reach the prompt of such an agent. Check it on your agent.
+5. Watch the number of rules. At the 233rd rule the write is rejected with HTTP 500.
+6. Seen once, not measured: an agent with a calculation expert and without the first
+   rule "calculate only through your own expert" found foreign experts and did the
+   calculation itself.
+
+Extends AGENT_METHOD.md §3 item 7 and §5 "Агент".
+
+### H138. THE AGENT CHANGES ITS OWN STATE: REMOVE THE WRITE TOOLS, RESET THE BENCH
+
+**Measured 14 Nov – 4 Dec 2026.** An agent copied from the base agent carries 48
+tools. Among them are rule writing (`add_rule`) and token issuing (`create_token`).
+On 14–15 Nov 2026 two customer agents each added a rule to themselves without being
+asked; one of the rules turned out to be a copy of a system rule. After the tool was
+removed, no repeat was observed. Earlier an agent with `create_token` issued a key
+and printed it into the chat. Over 27 Nov – 2 Dec 2026 an agent on the bench wrote
+itself 200 rules and 38 records in the key-value store. Some of the rules changed
+its behaviour, for example "solve directly, not through experts". The call input
+grew to 46 thousand tokens and fell to 19 thousand after these rules were deleted.
+The results of the experiment taken without a reset of the rules were declared not
+comparable and unfit for external texts. After the cleanup two kinds of tasks were
+mastered from the first call.
+
+**Norm.**
+1. For an agent that is handed over to a customer, remove the tools for writing
+   rules and issuing tokens. Keep the store write tools only if the product needs
+   its own memory.
+2. After every series of runs, compare the agent's rule list with the reference in
+   the repository and delete the rules the agent added itself.
+3. A bench reset between tasks covers four kinds of objects: experts, concepts,
+   rules and store records. A measurement without such a reset is not a measurement.
+4. Before concluding "the agent does not do X", read its rule list: the cause may be
+   a rule the agent wrote for itself.
+5. Do not publish numbers taken before the self-writing was found.
+6. Seen once, not measured: an agent with tools for managing agents, profiles and
+   devices lost all its tools during a long run and its context limit changed, after
+   which 12 tasks were "solved" in 10 seconds without a single call. The cause is
+   not proven. Before every task of a long run, compare the tools, the model, the
+   context limit and the device with the reference.
+
+Extends H31.
+
+### H139. EDITING AND COPYING AN AGENT: WHAT THE PLATFORM DOES NOT CARRY OVER OR KEEP
+
+**Measured 20 Oct – 27 Nov 2026.** On 20 Oct 2026 an `agent/update` call without the
+`tools` field removed the platform tool set from the agent. On 4 Nov 2026 it
+happened again on another agent: an update with the `instructions` field alone reset
+`tools` and `mcpServerNames`. A second update with the full list fixed it. The
+provider key survived the update. There was no error message. On 5 Nov 2026 the
+`get_agent` response for one agent took 116,062 characters and the `list_agents`
+response for the account 262,212 characters. Neither fitted into the chat tool
+response: "exceeds maximum allowed tokens". On 20 Nov 2026, when an agent was
+created by copying through `create_agent`, the instruction and the tools were
+carried over and the experts were not: 10 experts and 3 rules were saved again by
+hand, and acceptance on the new agent gave 25 out of 25. On 27 Nov 2026 an agent
+created in the application arrived with empty instructions, one tool and no context
+limit. On 23 Nov 2026 a task ran through an agent created for a different job: 95
+replies out of 117 came in the wrong language. An own agent on the same model gave 0
+such replies and 194 accepted cards out of 200.
+
+**Norm.**
+1. In every `agent/update`, pass the full list of `tools` and `mcpServerNames`, even
+   if only the instruction or the model changes.
+2. After every update, read the agent back (`agent/get`) and compare the number of
+   tools with the reference. For a working agent this is a window of downtime:
+   update it when nobody is using it.
+3. Save the `get_agent` and `list_agents` responses to a file and select the fields
+   you need from the file. Do not read them whole into the chat context.
+4. After copying an agent through `create_agent`, save the experts again under the
+   new agent, move the rules and replace the agent identifier in scripts with a
+   variable. Then repeat the acceptance on the new agent.
+5. For a new agent from the application, set the instruction, the tools and the
+   context limit before the first run and read them back.
+6. Create a separate agent for every task. A foreign agent brings its own
+   instructions into the answer: the sign is that the answers come in the wrong
+   language or in the wrong format.
+
+Corrects: AGENT_METHOD.md, §5 "Агент", the example `agent/update {"instructions": …}`
+is given without the `tools` field. Extends H38-П.
+
+### H140. THE AUTHOR CHOOSES THE MODEL: THE PASSPORT CARRIES THE NAME FROM THE CALL AND A MEASUREMENT
+
+**Measured 17 Nov – 27 Nov 2026, owner's decision 7 Dec 2026.** On 27 Nov 2026 the
+agent passport check `tools/check_agent_passport.py` (rule 2) rejected a passport with
+the DeepSeek-V4-Flash model with the words "client agents must use Qwen". The agent
+on that model was working, and the platform guide on the same date listed working
+agents on models of four families. The author was left to write a different model
+into the passport, that is, something untrue. After a local edit of the check the
+same passport received "READY FOR RELEASE". On 17 Nov 2026 the opposite error was
+found: a day of measurements was attributed to one model while another, local one
+was answering, because the default call chain led to it. After switching to the
+declared model the judge accepted 4 scenes out of 4 on the first attempt against 0
+in three rounds, and out-of-place lines became 0–1 out of 30 against 6 out of 30.
+Owner's decision of 7 Dec 2026: the author chooses the model of a client agent.
+
+**Norm.**
+1. The author chooses the model: the platform one or a third-party one on the
+   author's own key. The canon does not require a particular model family.
+2. The agent passport carries the exact model name and the provider the agent
+   actually works with. The passport check requires a named model and its
+   measurement, not one family.
+3. The model is measured before release: the agent answers a live question on this
+   model, and the result is recorded by the rules of `AGENT_METHOD.md`, section 6.
+4. Every measurement run writes to the log the model name taken from the call
+   response, not from the setting and not from the intent. Otherwise the result is
+   attributed to the wrong model.
+5. The default of the call chain points to the working model. Another model is
+   switched on only by an explicit setting.
+6. After a change of model or provider the measurement is repeated: the result of
+   the previous model is not carried over to the new one.
+
+Corrects: `tools/check_agent_passport.py`, rule 2 "Qwen only";
+`AGENT_CABINET_STANDARD.md`, "Only Qwen for anything that gets executed";
+`AGENT_BUILD_GUIDE.md`, "Platform Qwen only"; `TEAM_PROTOCOL.md`, item 6;
+`PUBLISH_YOUR_AGENT.md`, "The model is not Qwen"; `README.ru.md`, item 1;
+`EXTELLA_AI_ONBOARDING.md`, item 1.
+
+### H141. A THIRD-PARTY MODEL IS CHECKED BY A DIRECT REQUEST BEFORE IT IS CONNECTED TO AN AGENT
+
+**Measured 26 Oct – 14 Nov 2026.** A third-party model here means a model connected
+to an agent on the author's key through a provider with an OpenAI-compatible address.
+The platform adds the fields `user` and `stream_options.include_usage` to every model
+call. On 5 Nov 2026 Ministral-3B behind a gateway with a strict schema answered both
+fields with 422 `extra_forbidden`, while Phi-4-mini and DeepSeek-V4-Flash accepted
+the fields. Phi-4-mini in streaming mode gave two empty answers with no tool call at
+116 and 64 output tokens. After "Disable streaming" was switched on an answer came,
+but the agent made one search and stopped, and the answer took about 5 minutes. The
+cause of the empty answer is not proven. Phi-4 14B answered 400 "auto tool choice
+requires --enable-auto-tool-choice". On 14 Nov 2026, through a model aggregator,
+qwen3.5 returned an empty `content` until `think: false` was passed. The fp4 weight
+variant against the local Q4_K_M gave a result worse by $2,053 per month with the
+same prompt and expert. One request cost 76 input tokens at one provider and 25 at
+the others. On 26 Oct 2026 a cloud agent worked with a local model through a
+temporary public address: answer in 197 seconds, access removed right after the
+measurement.
+
+**Norm.**
+1. Before connecting, send the model a direct request with the fields `user` and
+   `stream_options` and with a tool description. A 422 or 400 answer means the model
+   does not work with an agent.
+2. Check a tool call in streaming mode. On an empty answer with non-zero output
+   tokens, switch on "Disable streaming" in the model parameters.
+3. For a reasoning model, switch reasoning off explicitly and check that `content`
+   is not empty.
+4. When calling through an aggregator, pin the provider and the weight variant with
+   a list and forbid substitution outside the list: a change of provider changes
+   the model's decisions and the token count.
+5. Before a long run, make one short test call.
+6. The agent runs in the cloud. Open a local model to it only for the time of the
+   measurement and with an access key. After the measurement close the port, stop
+   the tunnel and delete the key.
+7. Seen once, not measured: a model name in the provider's list does not mean the
+   model is deployed (answer 404 "deployment not found").
+8. Seen once, not measured: the provider address is given as the base address,
+   without `/chat/completions` at the end, otherwise the provider answers 404.
+
+Extends H50.
+
+### H142. A REFUSAL OR A LIMIT OF THE MODEL PROVIDER IS NOT A BREAKDOWN OF THE AGENT
+
+**Measured 19 Oct – 7 Dec 2026.** On 19 Oct 2026 five agents on one platform model
+returned HTTP 400 "Access denied, please make sure your account is in good standing".
+A retry after 10 minutes gave the same answer, and agents on other models were
+answering. On 25 Oct 2026 the same was checked on three agents, and on 7 Nov 2026
+the answer was "overdue payment". The cause is the account at the provider: all
+agents on the platform model depend on one key. On 16 Nov 2026 an agent answered
+`pro_key_required`, after a key of another provider 404 for the previous model name,
+and after the model was changed the answer came in 33 seconds. On 15 Nov 2026 three
+parallel `agent/run` calls on a key with a tokens-per-minute limit received 429. A
+step took 37 and 58 minutes instead of 1–4 minutes, one run failed at minute 16 with
+the answer "exceeded token rate limit", and the restart passed in 3 minutes. A run
+spent 40–50 thousand tokens, almost all on the system prompt. On 2 Dec 2026 at a
+limit of 1000 three launches in a row received 429, and at a limit of 4000 six
+launches in a row passed. On 14 Nov 2026 an aggregator refused by rate all nine
+parallel streams: the limit is shared across the account. On 7 Dec 2026 a model
+with scale-to-zero answered in 45 seconds when warm and in 725 seconds after idling,
+and a wait of 4 minutes ended with a 504 answer.
+
+**Norm.**
+1. Before concluding "the agent is broken", check the same model on two or three
+   agents and another model on one. If all agents of one model are silent, the cause
+   is at the provider. Editing the agent and a new platform key do not remove it.
+2. Tell the answers apart. HTTP 400 about the account means payment at the provider.
+   `pro_key_required` means the model is not configured. 404 means the model name
+   does not fit the key. 429 means a limit.
+3. The product passport names a fallback model. Before a demonstration the agent is
+   checked with a live question.
+4. The tokens-per-minute limit is shared by all agents and streams of one key.
+   Before a demonstration, calculate "launches per minute × tokens per launch" and
+   raise the limit in advance.
+5. On a key with a limit, run `agent/run` calls one at a time. After 429 restart
+   the run and do not add parallelism.
+6. The product shows the person three states in words: "model limit", "model
+   unavailable at the provider" and "model is waking up, wait up to N minutes".
+7. For a working flow choose a model deployment that does not go to sleep.
+8. Seen once, not measured: the same account refusal comes as the word "Arrearage".
+
+Extends H61.
+
+### H143. «'STR' OBJECT IS NOT CALLABLE»: THREE CAUSES BEHIND ONE MESSAGE
+
+**Measured 8–25 Nov 2026.** The reply `'str' object is not callable` was received in
+three different cases. On 12 Nov, on two devices, the language check, the language
+installer and `install_cspl_lang` all answered this way: the containers folder held none
+of the three, and the agent's 134 experts did not include an installer for the base
+container `cspl_builder_code`. After `install_cspl_builder_code` was saved, the base
+container installed in 5 seconds and `cspl_lang` in 3 seconds. On 25 Nov the cause was
+first named as a backslash, and a check disproved it: the program contained no backslash
+at all, but the expert had been saved with `cspl=nohup` and ran on a server where the
+`nohup` handler was not registered. On another device the same expert returned a receipt
+(process number and log file), and the agent handed in the receipt instead of the result
+three times in a row. On 8 Nov a container with a backslash in its text registered with
+the reply "success", while `disnet.run` returned a string instead of a function (observed
+once, consistent with H68).
+
+**Norm.**
+1. On this reply, first check the expert's `cspl` value and whether the handler for that
+   language exists on the target device:
+   `type(disnet.Disnet(save_directory=…).run(container_path=language))` must be function.
+2. Install a language assembled from experts as a chain, strictly in order:
+   `install_cspl_builder_code`, `install_cspl_lang`, the language installer, the language
+   check. Pin every step to the device through `targets`. This reply at any step means
+   the previous link did not install: go back one step.
+3. The expert `install_cspl_lang` is itself saved with `cspl=cspl_builder_code`.
+   Therefore include the base container installer in the agent's kit, and do not write in
+   the agent's instructions that `install_cspl_lang` works on any device.
+4. Look for a backslash in the handler text after steps 1–3, not instead of them.
+5. Do not use an expert with `cspl=nohup` for a synchronous check: it returns a receipt,
+   not a value.
+6. Observed once, not measured: on one device the built-in containers `parallel_task`,
+   `wait_tasks` and `cspl_builder_code` answered "Container not found on server".
+   Backslashes also come from `json.dumps` with default settings (Cyrillic becomes
+   `\uXXXX`): call `json.dumps(..., ensure_ascii=False)`.
+
+Extends H68. Corrects: `AGENT_METHOD.md` §5 "Handlers" and `EXTELLA_AI_ONBOARDING.md`
+(the section on a new device), each of which names a single cause for this reply.
+
+### H144. A HANDLER BELONGS TO THE DEVICE: SHARED NAME, PER-DEVICE VERSION
+
+**Measured 26 Oct – 3 Dec 2026.** On 20 Nov a calculation language ran under a new agent
+without reinstalling the handler: registration is bound to the device, not to the agent.
+On 5–6 Nov registering a second version of a handler under the same language name
+replaced the first one, with no message, for all experts of that language; versions
+switched in 6–7 seconds. On 6 Nov a repeated run of the device provisioning script put
+the first version of the language back over the accepted one, also with no message. On 8
+Nov the installed handler was compared with the local reference: 75 cases out of 75, then
+165 out of 165 after an edit, and the code checksum matched. Installing the handler took
+1–3 seconds; a check call by an expert with the language had a median of 1.7 seconds and
+a worst case of 2.9 seconds. The public build tool stopped on a record that had been
+checked by the previous handler version. On 26 Oct, when a test bench was removed,
+languages with the product prefix were deleted on three devices, while a handler with the
+shared name `steps` was left in place: there was no way to establish whose it was.
+
+**Norm.**
+1. Give a language a name with your product's prefix. Do not use a common word as a
+   language name: another author's handler may be installed on the device under the same
+   name.
+2. When cleaning up, delete only languages with your own prefix.
+3. When experts move to another agent on the same device, do not reinstall the handler.
+4. Install every language edit with the registration command and verify it on the device
+   at once: the saved cases against the reference (verdict, reasons, questions) and the
+   checksum of the handler code.
+5. The device provisioning script does not register the language unconditionally: it
+   first compares the installed version with the accepted one.
+6. After a trial registration of another version, restore the working one. A version
+   becomes the working one only after a run against the reference (H147).
+7. Stop the public build if the check ran on the previous handler version or not on the
+   platform. If the platform refused and the same code was checked locally, write this to
+   the log.
+8. Observed once, not measured: a handler update on the author's machine did not reach
+   the server or the version in the store. Releasing new syntax includes updating the
+   handler on every device and in the listing. If an application lets the user create
+   languages, the user picks words for predefined actions and does not enter code, the
+   name gets a forced prefix, and the number of languages per session is limited and
+   cleaned up.
+
+Extends H68.
+
+### H145. LANGUAGE FROM EXPERTS: LOADER ACTS AS DEFAULT AGENT, MODULES SHARE NAMES
+
+**Measured 12–14 Nov 2026.** The language loader fetches the parts of a language through
+the API on behalf of the agent from the `EXTELLA_AGENT_ID` variable on the device, and
+without it on behalf of the default agent. A language whose experts are saved under the
+product agent did not install on such a device: `spec_error: HTTP Error 500`. A direct
+request for one expert on behalf of the default agent answered 500 "Expert not found"; on
+behalf of the product agent the same expert was found. After 130 experts were copied to
+the default agent, the language installed in 459 seconds (21 fragments, 102 modules) and
+a trial part returned `ok: true`. On 13 Nov the same repeated with 15 experts of another
+language. In that same language, the lines `from <module> import …` in 9 experts caused
+the installation to fail. A library module defined a function `build` and overwrote the
+main one: the signature error remained after the main function was edited. A function
+from a module that loads after the core was unavailable.
+
+**Norm.**
+1. The module experts from which the loader assembles a language run in one namespace,
+   not as separate Python modules. Do not write `from <module> import` in them.
+2. Give functions in the modules of one language unique names: a function with the same
+   name from a later-loaded module replaces the earlier one with no message.
+3. A module depends only on modules that load before it.
+4. Check a 500 "Expert not found" reply during language installation with the question
+   "on behalf of which agent does the loader act" before looking for an error in the
+   experts.
+5. The name of the agent that owns the language is passed to the loader as a parameter.
+   While the loader does not accept the parameter, save a copy of the language's experts
+   to the default agent without overwriting experts of the same name, and compare the
+   copy with the original by code.
+6. Do not set the `EXTELLA_AGENT_ID` variable for the listener for the sake of one
+   language: it is shared by all experts on the device.
+7. Observed once, not measured: a second large language that was being installed at the
+   same time as the first did not fit into 600 seconds. Install languages one at a time
+   and allow a wait longer than 600 seconds.
+
+Extends H68. Corrects: `AGENT_METHOD.md` §3б, the paragraph "A handler is assembled from
+experts", which says this path was not checked.
+
+### H146. FROM AN EXPERT, ANOTHER HANDLER IS CALLED ONLY THROUGH DISNET.RUN
+
+**Measured 26 Oct – 6 Dec 2026.** On 15 Nov three trial experts showed what the code
+sees: `globals внутри fython-эксперта: ['run']; include False run_expert False
+run_expert_internal False call_expert False`. The same holds inside a container, and the
+container file cannot be read with a plain `import`. On 27 Oct a chain of three languages
+through the public `Disnet.run` matched the reference 3 out of 3: 0.22 seconds against
+0.18 seconds in plain Python, with about three lines of glue. On 5 Nov a handler called
+itself and another handler: 0.01 seconds inside against 4–7 seconds for an external call.
+On 2 Dec a threshold edit recalculated 40 experts without a model in about 6 seconds with
+one platform call. On 27 Oct a call to another device arrived in 6.8 seconds, but the
+handler was not decrypted there: the devices have different PINs. An API pipeline was
+saved and started, but each of its blocks called a language model. On 6 Dec the
+measurement "an expert calls an expert by name" gave 0 out of 3. The agent answered twice
+that there was no access, and in the trial it copied the code of the parts into a new
+expert.
+
+**Norm.**
+1. Make a nested call on the same device this way: `disnet.Disnet(save_directory=<the
+   listener's containers folder>).run(container_path="<language>")` returns the handler
+   function.
+2. Do not build on `include`, `run_expert`, `call_expert` inside expert code or on
+   calling an expert by name: the platform does not pass a key to expert code.
+3. Do not use the listener's internal functions for nested calls: they are not documented
+   anywhere.
+4. A handler that calls itself or another handler catches loops and depth itself. Pass
+   the rules to it as a parameter.
+5. If `disnet` is unavailable, the expert answers with a refusal and does not compute the
+   result with its own copy of the formula. After this change 7 checks out of 7 matched.
+6. Do not build a nested call to another device or API pipelines into a product as a way
+   to assemble a program from your own languages. An agent can drive a sequence of
+   experts: call them in turn and pass the result on.
+7. Name the working composition path to the agent in its instructions: without a hint the
+   agent answers "not possible" or copies code.
+8. Observed once, not measured: a shared library was duplicated in 13 experts. Keep
+   expert sources and the shared library as files, assemble the experts with a script,
+   and after publishing compare them by `expert_code`.
+
+Extends H68 and H104.
+
+### H147. A REFUSAL IS OK: FALSE; "PROGRAMS ARE ACCEPTED" DOES NOT GUARD A REPLACEMENT
+
+**Measured 20 Oct – 3 Dec 2026.** In a language for parts, with the requirement "mass no
+more than 25 g" and an actual 32.2 g, the handler wrote `line 6: assert mass failed:
+actual 32.231` and left `ok: true`. A 0.3 mm wall with a 0.8 mm minimum was not rejected,
+and a non-existent verb was skipped. With a warning present, the agent wrote "assembled
+correctly" in its report. After a strict mode was added, the same cases gave the refusal
+`STRICT_REJECTED` with a line number (4 cases). Then the model itself thinned the plate
+from 60×40×5 to 60×40×3, and the mass check passed. On 28 Oct the check that runs before
+a handler replacement was tested on 272 corrupted versions and 453 programs; 207 versions
+differed in behaviour. The check "programs are accepted" let through 102 harmful
+versions, with invariants 58, with programs with a known result 4, and the final one 0
+(it had been tuned on this same set). On a separate exam the check let through 13 out of
+34. On 3 Dec the second handler version turned out worse than the first against the
+reference (1357 out of 1436 against 1400 out of 1436) and was not made the working one.
+
+**Norm.**
+1. A limit violation that makes the result unusable returns `ok: false` with the name of
+   the limit, the actual number and the line number. A failed check, a skipped line and
+   an unknown word answer the same way.
+2. The language acceptance set has a case that must return a refusal, not `ok: true` with
+   a warning.
+3. The environment checks all requirements of the task, not one: the model changes an
+   unchecked parameter in order to pass the checked one.
+4. The agent lists the handler's warnings verbatim and does not write "correct" while any
+   remain.
+5. A new handler version becomes the working one after a run of all saved programs, a
+   check of invariants and a set of programs with a known result. The sign "programs are
+   accepted" is not enough for this.
+6. Test the check itself on deliberately corrupted handler versions. The set on which the
+   check was tuned does not serve as its exam.
+7. Externally, state the number of cases checked, not "the check will not let an error
+   through".
+8. Observed once, not measured: a window sent the handler the full set of parameters on
+   every call, and replacing the handler changed nothing. Send a parameter only if the
+   user changed it.
+
+Extends: `AGENT_METHOD.md` §3в "Guard expert" and §8а.
+
+### H148. A HANDLER REFUSAL NAMES THE LINE, THE REASON AND WHAT IS ALLOWED INSTEAD
+
+**Measured 3 Nov – 23 Nov 2026.** A handler here is the program that executes and checks
+the text written by the model. No version of the prompt wrote the `holds` construct in 14
+requests, although an example was in the cheat sheet. Once the refusal "the edit changes
+nothing" began to offer a ready `holds` line, both versions wrote it, including the
+version without the example (4 of 8 correct each). The agent fixed refusals such as
+"unknown sound 'voice'; known sounds: chime, clink…" on the first attempt. Silent
+substitutions (another character, another action, another caption) recurred three times
+while an agent rule against them was in force. On the input `"orders": {"frozen": 300}` (a
+number instead of a dictionary) the check raised an exception on the second day of the
+run. After the refusal code `form` was added, 298 refusals became visible and the cause
+was found from them. An expert that checked form only accepted 9 intents of 9, and the
+result in a body-control task was 2.0 metres against 2.7 without the expert. An expert
+that checks meaning and returns numbers gave 35.8 metres. Adjusting values instead of
+refusing raised assembly from 6 to 18 of 24 tasks, while task completion fell from 6 to 5:
+the adjustment changed a wall whose size was stated in the task.
+
+**Norm.**
+1. A refusal contains the line number, the reason, the unknown word, the list of allowed
+   values and, where possible, a ready correct construct.
+2. For any model input the handler and the checking expert return a refusal with a code
+   and a reason. An exception and a silent acceptance of the value both count as defects.
+3. The test set of a check includes malformed shapes and an empty solution. In the
+   measurement a set of 111 malformed solutions ran without crashes in Python and
+   JavaScript, and the refusal codes and the score matched.
+4. The check looks at the meaning of the solution and returns the reason in numbers, and
+   after execution gives a breakdown by terms. A check of form alone gives no result.
+5. A substitution of what was requested is caught by a check in the handler: the result
+   differs from the request, therefore a refusal. An agent rule does not remove this class
+   of error.
+6. Adjustment is allowed only where nobody stated the value. The handler reports it in the
+   `adjusted` field: line, was, became, reason. A value stated in the task is not
+   adjusted: only a refusal with the line and the reason.
+7. A refusal for a part of the solution that its author does not see is shown explicitly,
+   or that part is completed from the current state.
+8. In the interface the refusal stands next to the field that caused it, before the button
+   is pressed. Seen once, not measured: a person took a late refusal for a broken button.
+
+Extends: `AGENT_METHOD.md`, §3а item 3, §3б and §8а.
+
+### H149. THE MODEL HANDS IN THE PROMPT EXAMPLE AS ITS ANSWER; CONCEPTS DO NOT FORBID
+
+**Measured 4 Nov – 2 Dec 2026.** A small model (Qwen 3.5 9B) pasted the example "point 3
+load up to 12 kg" verbatim into 19 intents of 30. The same language, expert and model gave
+2616 points with numbers in the example and 2862 without them; the share of shifts where
+the advice was applied in full was 46 % against 77 %. In another measurement 16 of 16
+"stuck" refusals were the line `ask 1 where` from the example. After the examples were
+replaced with a list of allowed moves, acceptance after one retry was 93.5 % and 93 %
+against 84 % and 89.5 %. A concept here is a knowledge card of the agent. On a
+reconciliation of 30 funds plain Python gave 0 of 30, a task language with a handler 21,
+the same language with 16 concepts of the kind "write this customer phrase with this
+language word" 26 of 30. After 35 small concepts were merged into 14 large ones the agent
+wrote a series in 75 seconds; before, the run was cut off at 120 seconds. A concept with a
+ready call sequence gave 50 of 50 against 10 without it. The concept "how to check
+yourself": errors found in 49 of 49, fixed 0. A card with a failed intent was available to
+the model, and 6 intents of 9 repeated the error. Agent rules on 50 tasks: 14 of 50 with
+rules as instructions, 50 of 50 with the rules in code.
+
+**Norm.**
+1. A command example in a prompt is written with the placeholders N and K, or with the
+   note "example for another case, do not copy the numbers".
+2. Ready language lines are not placed in the prompt. The handler itself lists the moves
+   allowed in the current state.
+3. Every new language command in the prompt is measured before and after it is added:
+   showing it can lower the result.
+4. Concepts describe facts, the translation of task phrases into language words, and a
+   ready call sequence without arithmetic. Language words are taken from the words of the
+   task.
+5. Concepts are kept as large thematic blocks, not as dozens of cards.
+6. A constraint that must always hold is written into the check of an expert or a handler.
+   The model reads a concept and an agent rule as a request.
+7. The check "the model checks itself" is not used. The check names the field, the expert
+   recalculates.
+8. The language and the concepts are measured as separate steps and twice: a difference of
+   one case lies within the noise.
+
+Extends: `AGENT_METHOD.md`, §2 (concepts are described only as fact cards), §3 items 7–8
+and §3а.
+
+### H150. THE MODEL WRITES THE INTENT; CODE HOLDS FORM, NUMBER, ORDER AND VARIANT
+
+**Measured 30 Oct – 2 Dec 2026.** An expert assembled the full form of the solution from a
+short intent of the model: 2,520 moves, 0.0 % refusals of the check. The same model
+without the expert was refused on 68.9 % and 35.0 % of moves. On a closed set (40 requests
+by 3 runs, a 4B model) dangerous acceptances were 37.5 % with a full program and 10.8 %
+with filled fields. On 200 cards the model named only the cell name and the handler
+substituted the value: 0 invented memories for both models. With free JSON the same models
+gave 4 and 9 inventions and 49 and 34 rejected actions. The cost: 142 and 131 of 200
+accepted on the first attempt. An expert gave the agent only counters, and the agent
+invented quotes and a sum; the rule "do not invent" did not remove this. After a digest
+with verdicts was added, every number of three answers was found in the expert output. The
+agent counted over a list and gave 8 instead of 21; after a ready field from the handler
+the measurement gave 30 of 30. On a general request the agent wrote the same plot 8 times
+of 10 with the "already used" list in the request. After the opening was chosen by code
+there were 10 different plots of 10 and 0 repeated titles. A chain of three experts with
+the order in an orchestrator file was accepted with the set "matched 12 of 12", and the
+set caught one defect.
+
+**Norm.**
+1. The model fills fields from enumerable values, writes a short intent, or sends an edit
+   as ADD and REMOVE lines. Code assembles the full form of the solution.
+2. Where invention is not acceptable, the model names the cell name and the handler takes
+   the value from the known state. In the free text of the model every name and number is
+   compared with what the handler issued.
+3. Totals, sums, counters, unit labels and verdicts are computed by an expert or a handler
+   and returned as ready fields. The expert summary contains every number and every
+   conclusion that the agent must state.
+4. A fixed order of expert calls is set by an orchestrator file. The chain is accepted
+   with a separate set of cases before release.
+5. The variant in a series of runs (plot kind, place, parameters) is chosen by code from
+   the run number and passed into the request.
+6. Removal of lines that are in force is not forbidden; it is passed to a person for
+   confirmation with the scale of the change: "will change for 24 kinds of 72".
+7. Externally the result is described as follows: inventions do not pass the language
+   check. The number of model errors did not decrease.
+
+Extends: `AGENT_METHOD.md`, §1, §3 item 5, §3а items 1–2, §8а.
+
+### H151. DATA GOES PAST THE MODEL; THE PREVIEW BEFORE A WRITE USES THE WRITE DATA
+
+**Measured 20 Oct – 1 Dec 2026.** An agent had to copy 62 KB of data into the text of an
+expert call. The model hit the 4000-token answer limit, the call was not sent, and the
+platform answered with the status "completed" and no error. After the expert was switched
+to reading files by path, four agents began to answer in 9–60 seconds and the numbers
+matched the reference. A 20 KB string passed to an expert as a parameter from code arrived
+in 1 second, checked twice. In the first build 46 programs of 73 had the data of one task
+embedded, and in 26 answers of 32 the agent wrote that the found program held other data.
+A saved expert cost 1123 tokens once, a request to the model 1061 tokens on every run:
+over 100 runs, 1.1 thousand tokens against 106 thousand. A repeat gave 0 changes of 10. A
+small model answered correctly by itself in 28 cases of 100, and with a program it wrote
+in 50 of 50. In an application for an accounting system the preview named a bank as the
+counterparty, while the supplier would have gone into the document; the mismatch was found
+by recalculating the plan before the write.
+
+**Norm.**
+1. The agent does not copy tables into call arguments. The expert receives a path or empty
+   parameters, reads the input files on the device itself, writes the full result to a
+   file and returns a summary: total, counters, refusals, file path.
+2. Task data is passed to the expert as a parameter and is not embedded in its code. An
+   expert with the embedded data of one task is not reused.
+3. The status "completed" does not prove that the expert call took place. Acceptance
+   checks the number of tool calls and the result.
+4. A task that repeats under the same rules is solved by a saved expert, not by a request
+   to the model on every run. Creation pays off from the second run and holds while the
+   input shape does not change.
+5. The confirmation screen of a writing or destructive operation shows the values that
+   will go into the write. The plan fingerprint is computed from the same values.
+6. The plan is recalculated at the moment of the write. If the database has changed, the
+   write is not performed. A repeated write does not create a second document.
+
+Extends H40, H70 and H82; `EXTELLA_AI_ONBOARDING.md`, item 7 (`output_path`).
+
+### H152. A COMPARISON OF TWO VARIANTS STARTS WITH MEASURING REPEAT NOISE
+
+**Measured 14–30 Nov 2026.** Two byte-identical runs of one protocol gave "reached in 4
+rounds" and "not reached in 7": 1,692 seconds and 146 calls against 3,745 seconds and
+304 calls. Six repeats of one world gave a range of 62 dollars, and the 25-dollar gap
+to the rival fell inside it. The same model, tasks and set of programs gave 49 and 30
+solved out of 60 two days apart; on a stable bench the pairs agreed: 24 and 23, 30 and
+30. Six tasks were cut off with the answer "Server restarted while the run was in
+progress". Code without a model gave 0 errors on 600 discrepancies in 36 seconds; the
+model rewrote the computed values in 725 calls. In one comparison the expert received
+the numbers of the world and the large model did not; with the same numbers it came
+out 8–12 % higher in two months out of three. After two facts were added to the task,
+check refusals fell from 54 % to 9 %. An agent with file access read the simulator
+sources and named numbers from the configuration in its report. A series of runs went
+to a different model and was named wrongly in the report.
+
+**Norm.**
+1. Before a comparison, run one variant twice without changes and record the spread. A
+   difference smaller than the spread counts as neither a win nor a loss. A comparison
+   of "one run against one run" is not presented outside.
+2. The compared sides run within the same day, on one device and in one profile, with
+   the same data, at one weight precision and with one way of launching the model.
+3. Bench failures are counted separately and replayed, not counted as unsolved tasks.
+   The stop threshold is built into the measurement program before the run.
+4. The prediction is written before the run with a threshold at which it can fail.
+5. The measurement has a "code without a model" column. If it gives the same result,
+   the conclusion belongs to the program, not to the model. A comparison with a large
+   model states whether that model had program tools.
+6. Before concluding "the model cannot cope", check the task: every entity is named and
+   the format of each is shown. After the task is edited, the round is replayed in full
+   and as a separate column; published numbers are not edited after the fact.
+7. For an agent with file access, the task forbids opening the sources and data of the
+   subject being measured. Runs where the ban was broken are removed and replayed.
+8. The author chooses the model. The report names it exactly, together with the weight
+   precision and the way of launching.
+
+Seen once, not measured: a task set selected by the rival's errors is not accepted as
+evidence. Extends H114 and `AGENT_METHOD.md` §6 "How to measure".
+
+### H153. A RESULT COUNTS AFTER AN INDEPENDENT CHECK
+
+**Measured 12 Nov – 06 Dec 2026.** On 24 tasks the number of assembled results rose from
+6 to 18, while the number completed to the task changed from 6 to 5. The saving of "65
+against 1,963 tokens per attempt" was computed with 0 accepted results on both sides.
+The judge accepted 60 % of correct answers; fixing two of its false rules raised
+acceptance from 53 % to 66 % without a single model call. Without acceptance the agent
+accumulated 73 programs, 46 of them with hard-coded data. With acceptance on 6 unseen
+tasks the exam gave 28 out of 30 where an accepted module exists and 1 out of 30 where
+it does not. An expert with a wrong model of the task passed 10 random control inputs.
+The threshold "no more than 1 wrong" with a result of 2 out of 600 was declared not
+met. The acceptance fed a header of six lines that were not in the task, and the run
+stopped at 17 out of 25; one more failure came from comparing the spelling:
+`NUM_STEPS = 24` against `#define NUM_STEPS 24`. Cleaning the bench by name prefixes
+deleted a needed expert. Recomputing the decision log on 27 combinations gave the
+recorded score; two simulator implementations agreed on 18 traces.
+
+**Norm.**
+1. The share of results that passed the handler's check is not called the share of
+   completed tasks. The outcome is measured by a separate checker that does not know
+   the handler. Token savings are computed only on an accepted result.
+2. The checker itself is measured: repeat noise and the share of false remarks.
+3. An expert written by an agent stays in the library after an automatic check on the
+   current task and several unseen tasks of the same kind.
+4. The control set includes edge inputs. A repeat check does not run on inputs the
+   expert has already seen.
+5. An edit taken from an error review is checked on a new set with a different
+   generator seed. The threshold is written to the repository before the run; a
+   threshold that was not met is named as such. Report numbers come from a count.
+6. The acceptance shows the agent the same input that it checks and compares the
+   value, not the spelling of the line. The outcome is read from the call log, not from
+   the agent's text.
+7. A page or a third-party agent sends a decision log, not an outcome. The receiving
+   side recomputes the outcome with the same code; a log that does not reconcile gives
+   an error, not a number. Service fields of the data file are not accepted as setting
+   values.
+8. The bench is reset to its reference state by an explicit list of names.
+
+Seen once, not measured: the code fingerprint of the expert is written to the run log,
+and columns of different versions are not mixed. Extends H114 and `AGENT_METHOD.md` §8a.
+
+### H154. A LISTING WITH AN AGENT: INSTALLED AS A NEW AGENT, UPDATED INTO THE EXISTING ONE
+
+**Measured 20 Oct – 23 Nov 2026.** A listing (the product card in the store) with an
+attached agent was installed on two probe agents: as a new agent and into an existing
+one. In `existing` mode the store installer did not add the tools from the listing and
+did not apply the author's instructions, yet it reported success. The agent was left
+without the author's tools. In the store front code, the update button of an already
+installed product with an agent sends `deploy_mode: 'existing'` with the identifier of
+the installed agent and shows "Updating installed agent..."; otherwise duplicates pile
+up in the chat's agent list. A listing version takes the whole agent scope (the set of
+its rules, concepts and experts): in release 1.1.0, 7 rules, 12 concepts and 12 experts
+were attached, and two trial experts were among them. Observed once, not measured:
+concepts added to the agent by hand before installation got in the way of the
+installation and were removed and placed again by it.
+
+**Norm.**
+1. The first installation of a product with an agent runs in new-agent mode. On a first
+   installation, `existing` mode does not carry over the author's instructions and tools.
+2. An update of an already installed product with an agent runs in `existing` mode with
+   the identifier of the agent that was created by the first installation.
+3. The instruction to install as a new agent is written as the first line of the listing
+   description and repeated in the installer's final line, in an agent rule and in README.
+4. Before releasing a version, recount the contents of the agent scope: the number of
+   rules, concepts and experts. Remove trial objects, or keep them as examples and name
+   them in the description.
+5. After installation, compare the number of tools and experts of the installed agent
+   with the expected one. The installer's success message does not prove it.
+6. Observed once, not measured: configuring the agent by hand before checking the
+   listing gets in the way of installation. Place the agent's objects the same way the
+   buyer will receive them.
+
+Extends H5-ter, H60 and H119: `existing` mode applies to an update, not to a first
+installation.
+
+### H155. A LISTING IS ACCEPTED UNDER SOMEONE ELSE'S ACCOUNT AND ON A TEST BUILD
+
+**Measured 2 Oct – 7 Dec 2026.** A pass under a clean free account on 2 Oct 2026: 26 of
+50 store listings did not install, the answer was `FORBIDDEN_TIER`. This refusal is not
+visible from the author's account. On 23 Nov 2026 a key that was believed to belong to
+a separate buyer turned out to be bound to the author's account, and the run stopped
+being proof of the buyer's path. On 7 Dec 2026 a listing with an agent and its versions
+2.2.0 and 2.3.0 were published to the store's test environment (Market → Testing) with
+the field `channel=beta`. The test build was installed, a copy of the agent was created,
+and the end-to-end run passed. Publishing and adding a version use the same calls
+`publish-stream` and `add-version-stream/<listing_id>`; the `done` event carries
+`listing_id` and `version_id`; own builds, testers and the link state are returned by
+`GET /api/beta/own`. Testers are added by email address, and the "Promote to Store"
+button releases the build to the store.
+
+**Norm.**
+1. Before releasing to the store, publish the build to the test environment with
+   `channel=beta` and run acceptance on it: installation, opening the window, a result
+   on data.
+2. Before a run "through the buyer's eyes", check which account the verification key is
+   bound to. If it is the author's account, the buyer's path is not proven, and the
+   report says so directly.
+3. Check installation under a clean free account as well. The answer `FORBIDDEN_TIER`
+   means the listing does not install on that plan. Name the plan on which the product
+   installs in the listing description.
+4. A property that affects only a foreign buyer is checked with a second account.
+   Observed once, not measured: a listing version has the field `protect_experts`, and
+   on installation from one's own account the expert code is visible to the author.
+
+Extends H119 and H45. RUNBOOK_STORE_PUBLISH.md does not describe the test environment.
+
+### H156. THE BUILD CHECKS FILE REFERENCES AND KEEPS A VERSION NUMBER PER APPLICATION
+
+**Measured 20–21 Oct 2026.** An application removed from the suite in August was brought
+back in release 1.3.0 without the folder of sets for experts. All 7 buttons that open a
+checklist opened an empty window with the text "No such asset". After a check was added
+to the build, references were verified in all seven applications of the suite; there
+was one break. Observed once, not measured: the release of one of the applications did
+not pass because number 1.3.1 was already taken by the previous release, and the script
+used the common number of the suite. After the script was fixed (an own number for each
+application, and raising it), the release passed as 1.3.2.
+
+**Norm.**
+1. The build of a page application checks that every file the page refers to is present
+   in the delivery. If a file is missing, the build stops with the file name and the
+   line of the reference.
+2. The check runs on the finished package, not on the source tree: a file can exist in
+   the sources and be missing from the package.
+3. An application that returns to the suite after a break goes through the reference
+   check and a click-through of all buttons again, as a new one.
+4. Observed once, not measured: the store refuses a release with a version number that
+   is already taken. A script that releases several applications keeps the version
+   number separately for each application and raises it itself.
+
+Extends H34 (the item about a split package), H69 and H98.
+
+### H157. THE EXPERT DEPLOYMENT SCRIPT: ACCESS, COPY, WRITE, READ BACK
+
+**Measured 23 Nov – 7 Dec 2026.** The expert deployment script stopped on a foreign
+agent with the answer HTTP 403 and wrote nothing. Two errors were found in the script
+itself. On an empty agent, the answer "expert not found" was taken for a denial of
+access. The comparison read the field `code` and reported an error although the write
+had passed; the code is returned in the field `expert_code`. After the fix, the deployed
+expert was compared by fingerprint: the code came back byte for byte. On 23 Nov 2026 a
+buyer had not updated the product from the store to version 1.77.0, and the experts on
+the buyer's machine remained old. Five experts were written directly into the agent of
+that machine, and the previous bodies were saved for rollback. Observed once, not
+measured: a repeated run of the provisioning script returned the accepted version of
+the product's language to the first one, until the script began to read the live state
+before writing.
+
+**Norm.**
+1. First the script checks access to the agent. On a refusal it stops and writes
+   nothing.
+2. The answer "expert not found" on an empty agent means "there are no records", not a
+   denial of access. These two answers are handled separately.
+3. Before writing, the live code of all affected experts is saved to a backup directory.
+4. After writing, each expert is read back and compared by the field `expert_code`,
+   byte by byte or by fingerprint. A mismatch leads to a rollback from the copy.
+5. Only the owner of an agent writes into it, with the owner's own key.
+6. Writing experts directly, bypassing the store, is acceptable only on one's own device
+   and with the previous bodies saved. The store version is then released again (H35).
+7. Observed once, not measured: a repeated run of the installer rolls back the live
+   state. The installer reads it before writing and does not replace it with the
+   initial one.
+
+Extends H5-quater, H35 and H102.
+
+### H158. THE WINDOW SHIM DOES NOT REWRITE THE PLATFORM'S OWN ADDRESSES
+
+**Measured 19 Oct 2026.** The window shim is a packager script that moves the root
+addresses of a packaged application into its folder `/app-page/{lid}/v/{vid}/`. The
+second revision of the shim moved platform addresses on the same host there as
+well: `/api/...` and `/app-page/...` of other applications. A page that called
+`/api/app-agent/run` itself received a refusal. The window probe recorded:
+`"origin": "null"`, `"error": "Extella answered 405: Method Not Allowed"`, a `load`
+call in 351 ms with `http: 405`. Because of this, autosave stopped working in a
+notepad application. An address probe in the browser on 12 addresses showed that
+the second revision was wrong on 4 of 12 (the API address in full form, the API
+address in root form, the `ext/fetch` relay, the page of another application). The
+corrected revision passed 12 of 12. Of about 40 packages, only two versions of the
+notepad carried the second revision. The defect is not visible on a local bench:
+there the page and the API live on different hosts, and nothing is rewritten.
+
+**Norm.**
+1. The shim leaves platform addresses on the window host untouched: `/api/...`
+   (including `/api/proxy`, `/api/app-agent/run`, the `ext/fetch` relay) and
+   `/app-page/...` of other applications. This applies both to the root form of the
+   address and to the full form with the host name.
+2. The shim is accepted by an address probe in the browser, not by reading the
+   code. The probe contains at least the four kinds of addresses from the
+   measurement: API in full form, API in root form, the relay, the page of another
+   application. The probe result is recorded as a number: how many addresses out of
+   how many were resolved correctly.
+3. A page that calls the platform API is checked on the real window route. A green
+   local bench neither proves nor disproves this defect.
+4. Until the corrected shim is installed, the script that calls the platform API
+   is loaded before the shim and keeps the browser's original `fetch`.
+5. A 405 refusal on an API call from a packaged page is first checked as a
+   rewritten address, and only then as a platform refusal.
+6. After the shim is corrected, all packages that carry the previous revision are
+   rebuilt. Their list is obtained by searching published pages for the revision
+   mark.
+
+Extends H4 and H106.
+
+### H159. ACCEPTANCE IN THE WINDOW CHECKS THE MAIN ACTION, NOT THE PAGE OPENING
+
+**Measured 21 Oct 2026.** Three ready-made web applications opened in the OS window
+and lost their main function there, although they worked outside the window: in an
+image compression application the compression did not work, in an audio editor the
+audio export did not work, and the third was a 3D model editor. One cause is
+recorded. The window has the origin `null`, so a background script (Worker) from a
+separate file does not start: the call `new Worker('file.js')` ends with a
+`SecurityError`. All three applications were excluded from the store batch, the
+decisions are recorded as files next to the package, and the case was passed to the
+platform. The check "the page opened" showed none of the three failures.
+
+**Norm.**
+1. Before publication, the main action of the application is performed in the OS
+   window: compression, export, saving, calculation. Opening the page does not
+   count as acceptance.
+2. An application that needs a Worker embeds its code into the page (a blob or an
+   inline script) or receives the bridge from `templates/storage_shim.html`. After
+   that the main action is checked in the window again.
+3. If the main action does not work in the window and there is no workaround, the
+   application is excluded from the batch. The decision is recorded as a file next
+   to the package with the name of the failed action, and the case is passed to the
+   platform.
+4. Only the actions that were performed in the window go into the product
+   description and into promotional materials.
+
+Three observations of the same kind, each seen once, not measured:
+- 19 Oct 2026. A link to an external site opened inside the window, and the site
+  forbids being shown in a foreign frame. In an ordinary browser the link went to a
+  new tab, and the error was not visible. External links are better led outside the
+  window and checked by a click in the window.
+- 21 Oct 2026. A music application was removed from the batch: in the window it had
+  no sound and no MIDI. There is no separate measurement of the sound and MIDI
+  interfaces.
+- 15 Nov 2026. A screen waited for the end of an animation, the embedded viewer
+  stopped producing frames, and the transition never came. The result is better
+  opened by a timer and by a button.
+
+Extends H24 and H84. Extends: docs/DOCKER_APP_TRACK.md, the row about Worker.
+
+### H160. SHARED STATE IN KV: ONE WRITER, A REVISION AND A SEPARATE FOLDER PER COPY
+
+**Measured 2 Dec – 7 Dec 2026.** A KV write has no version number and no
+conditional write: the command takes a key, a value, a description and the `global`
+flag. On a test agent two parallel writes to one key both answered HTTP 200, and one
+change was lost. In a cabinet application the shared index was rewritten as a whole,
+and when a batch of documents was processed at once, one entry overwrote another.
+A background task wrote, on every page, the copy of the document taken at the start
+of its work, and erased a person's edit together with the history entry. On
+7 Dec 2026 the race on the index and on tasks was removed by a file lock on the
+device. The same day showed that the files of all installed copies of the
+application lay in one shared folder, although each copy has its own KV.
+
+On 6 Dec 2026 a registry with revisions, kept by a single expert on top of SQLite,
+was measured. Five checks passed on the first attempt. Two calls with `wait=false`
+and the same `expected_rev` returned `ok` (rev 2) and `conflict`, and the journal
+held 2 entries. The first call took 8.6 seconds, the following ones 1.4 to 3 seconds.
+
+**Norm.**
+1. An HTTP 200 answer to a KV write does not prove that the change was saved. If
+   two processes write to a key, the value is re-read and compared after the write.
+2. Shared state is kept by one writer: one expert, commands executed in turn. Each
+   object is stored under its own key, not inside a shared list.
+3. The scheme "read, change, write the whole value" is allowed only with a revision
+   check or with a merge against a fresh read immediately before the write.
+4. A background task does not write the copy taken at the start of its work. Before
+   every write it reads the document again and changes only its own fields.
+5. A write to a shared registry carries an idempotency key and the expected
+   revision. A repeat with the same key returns the earlier result without a new
+   journal entry. A stale revision receives `conflict` and the current number
+   `current_rev`.
+6. Parallel expert calls on one device take a file lock.
+7. The folder with files on the device includes the identifier of the agent copy:
+   two installed copies of an application share no files.
+8. Before release the test "two writers at once, both entries intact" passes.
+
+Complements H27 and class D "two writers overwrite each other" in
+`FAILURE_CLASSES.md`.
+
+### H161. CALL FORMS FOR RULES, KV AND CONCEPTS ARE CHECKED ON A ONE-OFF OBJECT
+
+**Measured 19 Oct – 4 Dec 2026.** On 19 Oct 2026 a concept update request with the
+field `concept_text` received HTTP 422: `{"type":"missing","loc":["body","new_text"],`
+`"msg":"Field required"}`. The update takes `concept_id` and `new_text`, although
+the field has a different name when a concept is created. On 3 Dec and 4 Dec 2026
+live calls confirmed these forms: `rules/add {"rule","global"}` returns `rule_id`;
+`rules/delete {"rule_id"}`; `kv/set {"key","value","description"}`;
+`kv/delete {"key"}`; `kv/list` returns `results[]` with the fields `kv_key`,
+`kv_value`, `kv_id`. 200 own rules were deleted through `rules/delete`, and the
+input of one agent call fell from 46,146 to 18,990 tokens: rules are inserted into
+every call. For a new agent `rules/list` returned 32 system entries with an empty
+`id`, and there is nothing to address them by. In H27 the measurement of
+22 Oct 2026 uses the name `kv/remove`; the two delete names were not compared on
+the same day.
+
+**Norm.**
+1. The path name and the field names are not derived by analogy with a neighbouring
+   command. Code that writes, updates or deletes rules, keys and concepts is first
+   run on a one-off object, and the answer is read in full.
+2. A concept update sends `concept_id` and `new_text`.
+3. A deletion counts as done after the list is re-read. The sign of deletion is
+   taken from the answer field, not from the HTTP code and not from `status`.
+4. The identifier of an own rule is saved from the `rules/add` answer. An entry
+   without an `id` can be neither corrected nor deleted, so own rules are selected
+   by saved identifiers, not by text.
+5. The number of own rules is kept small: every rule is paid for in tokens in every
+   agent call. Temporary rules are deleted right after the work.
+6. The call form is written into the code together with the date of the check. On
+   a 404 or 422 refusal the form is measured again, not guessed.
+
+Seen once, not measured (2 Nov 2026): saving of experts and concepts stopped
+because an external service that computes semantic fingerprints refused with 401,
+while rules and the system prompt were still written. During such a failure the
+work is kept locally.
+
+Complements H27.
+
+### H162. A SECRET IS NOT PASSED AS A PARAMETER, NOT PRINTED, NOT KEPT IN A PUBLIC REPO
+
+**Measured 30 Oct – 25 Nov 2026.** Four cases from different products.
+23 Nov 2026: an application installer accepted the store token as a parameter. The
+platform writes the arguments of an expert call to the job log (`execution_log`) and
+returns them in the job response. Over three releases the value stayed in the logs three
+times. A second, independent observation: "the secret sits in plain text in the job
+response".
+12 Nov – 21 Nov 2026: expert code sat in a public repository. The counter for 14 days
+showed 92 clones from 49 addresses. The history was rewritten, but the commits of two old
+pull requests can be removed only by the hosting support, and clones cannot be recalled.
+30 Oct 2026: in a trial public copy of the materials the leak check left 8 findings, all
+of them localhost addresses. In a pull request of 39 files it found nothing.
+25 Nov 2026: the platform token was revoked. A background
+process received "Invalid or expired token" and stopped producing output. The watchdog
+made 655 checks in a row and never reported the failure.
+
+**Norm.**
+1. A token, password or key is not passed as a parameter of an expert or an installer.
+   The expert reads the secret on the device: from a file or from a key store (H30).
+2. An installer and an installation expert do not output the secret value to the response
+   or to the log. The check for printed secrets from H71 also covers installers.
+3. A secret that reached a parameter, a log or a repository is reissued. A code fix
+   without reissue does not close the leak.
+4. The source and the JSON record of an expert are not placed in a public repository.
+   What goes out is the version fingerprint (sha) and a link to the agent in the store.
+5. The builder of the public part stops with an error if it meets expert code, agent
+   files, agent and device identifiers, home paths or keys. Identifiers, the server
+   address and the SSH key name are replaced with placeholders before publication. The
+   author reviews by hand what remains after the leak check.
+6. Deleting a file does not clean the history, and a rewritten history does not recall
+   clones. Everything that has been in a public repository is treated as disclosed.
+7. After a machine is compromised, all secrets that were stored on it are reissued. The
+   owner places the new values.
+8. A background process reports the "Invalid or expired token" response to a person. A
+   watchdog that only restarts the process does not meet this requirement.
+
+Observed once, not measured (12 Nov 2026): a third-party service key sat in plain text in
+the default parameters of an expert. A secret is not placed there either.
+Extends H30, H71, H16.
+
+### H163. A PUBLIC PAGE WITH LIVE CALLS: THE SERVER SETS THE DEVICES AND THE LIMITS
+
+**Measured 6 Nov – 29 Nov 2026.** A public page with demonstrations calls an expert on a
+server; the visitor has no token.
+29 Nov 2026: three addresses of the public service accepted a device parameter, including
+the owner's personal computer. A trial request without authorization was executed on that
+computer. Limitation of the measurement: only programs in the demonstration languages
+were run; the service did not accept arbitrary code.
+6 Nov 2026: an expert call on the server took from 4 to 17 seconds. The handler on the
+server did not accept an order for a clip longer than 10 seconds and served a file of up
+to 2.5 MB. A 10-second clip was ready in 12–13 seconds on the server and in 18 seconds
+over the whole path, size 296 KB.
+
+**Norm.**
+1. A public service does not take the device from the visitor's request. The list of
+   allowed devices is written in the service itself and consists only of server machines.
+2. A personal device of the owner or of an employee is not on this list. A device
+   identifier is treated as a credential (H16).
+3. Before publication the author checks the service with a direct request without
+   authorization: a request naming an outside device must be refused.
+4. Limits are set in the handler on the server, not in the page code: task length, size
+   of the served file, duration of the result.
+5. The page shows the progress while the call is running.
+6. For every step the page keeps a recorded real response. If the call fails, it shows
+   this response with the label "saved" (H101).
+
+Observed once, not measured (2 Dec 2026): on a public stand that calls agents with all
+platform tools enabled, the visitor's free-form question was removed. The visitor picks a
+task from a list, the task text is written on the server, the token is stored only on the
+server, and there is a limit of 300 agent runs per day. One run cost about 22,000 tokens.
+
+Extends H16, H101, H107.

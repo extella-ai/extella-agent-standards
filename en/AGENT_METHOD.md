@@ -1,8 +1,8 @@
-<!-- source: AGENT_METHOD.md sha256:3ec10e8ef83d078b9efa3bf9ee8e193ef0f2b4860747d52d388aeac1bdf958c8 -->
+<!-- source: AGENT_METHOD.md sha256:65a7d2ac72c1243b378934912c2689cf7cca8a1466d30c4272e19c7fdae9052e -->
 
 # Building agents on Extella: what the measurements showed
 
-Instructions for agents (Claude, Codex and others) that build agents and apps on Extella. Compiled on 10.11.2026 from measurements taken September–November 2026, extended on 15.11.2026 (expert versions in §5, accepting an agent's work in §8a) and 20.11.2026 (guard expert, §3c). Every rule below was checked in practice; where it rests on a single experience, that is stated.
+Instructions for agents (Claude, Codex and others) that build agents and apps on Extella. Compiled on 10.11.2026 from measurements taken September–November 2026, extended on 15.11.2026 (expert versions in §5, accepting an agent's work in §8a), 20.11.2026 (guard expert, §3c) and 07.12.2026 (reconciled with rules H122–H163 of the requirements). Every rule below was checked in practice; where it rests on a single experience, that is stated.
 
 **Status: same as `LAB.md`.** The measurements were taken on our own tasks, and the task worlds are synthetic (limits in §7a). This is a method and numbers, not canon: mandatory requirements live in `DEPLOY_REQUIREMENTS.md`. The platform facts in §5 were taken on the live platform; if a fact is more than a month old, re-check it.
 
@@ -32,22 +32,22 @@ The "model + checks without code" column shows a bad language, not a bad method:
 |---|---|---|---|
 | agent | model + instructions + tools | the base | always; on instructions see §5 |
 | rules | short directions to the agent | knowing the rules barely raises a small model's accuracy: 4–5 of 50 | few and short; other people's profile rules get in the way |
-| concepts | fact cards (products, deadlines, reference data) | facts: the "deadline" field 5 → 38 of 50; without cards the model invents facts in 43 of 50 | for facts the model doesn't know; keep the query to a concept short and specific |
+| concepts | the agent's knowledge cards: facts (products, deadlines, reference data), translation of task phrases into words of the language, a ready sequence of calls | facts: the "deadline" field 5 → 38 of 50; without cards the model invents facts in 43 of 50. Translating phrases into words of the language: 21 → 26 of 30. A ready sequence of calls: 10 → 50 of 50 (measured 04.11–02.12.2026, H149) | for facts the model doesn't know, for the words of the language and for the order of calls without computation; in large thematic blocks, not dozens of cards; keep the query to a concept short and specific |
 | expert | a saved program (Python, fython) | exact computation: 50 of 50 | anything that is computed, checked, optimized |
 | handler (narrow language) | a task language + a program that executes and checks it | NVIDIA Nemotron on 3D parts: 0 of 30 in Python, 17 of 30 in the task language | when the model has to write a program, not pick a call |
-| device | the machine where the expert runs (`targets`) | data stays where it is | always pass `targets` |
-| sleep | fine-tuning the small model on its own corrections | 4B: 56 → 88 % of corrections | last, if an order or form error remains after the experts |
+| device | the machine where the expert runs (`targets`) | data stays where it is | pass `targets` when the expert needs the device's files, programs or data; a self-contained expert runs in the cloud without `targets` (§5, H135) |
+| sleep | fine-tuning the small model on its own corrections | 4B: 56 → 88 % of corrections. A negative result from one measurement: training on "correct vs. error" pairs gave 41.4 % correct, with ten times more dangerous answers. The handler serves as a filter for the teacher's examples: 7 of 800 rejected | last, if an order or form error remains after the experts; train on corrections, not on "correct vs. error" pairs |
 
 ## 3. Order of building an agent
 
 1. **Break the task down.** Write out what in it is exact (computation, checks, optimization, reconciliation) and what is linguistic (understand a note, pick an option, explain). The exact part goes to experts, the linguistic part stays with the model.
-2. **Reference and examples first.** Before building, collect a set of tasks with correct answers or a scoring method (50 if possible) and write down your prediction of the outcome. Without this you can't tell whether things got better.
+2. **Reference and examples first.** Before building, collect a set of tasks with correct answers or a scoring method (50 if possible) and write down your prediction of the outcome. Without this you can't tell whether things got better. Examples here mean the tasks of the set, not lines in the model's prompt: a small model hands in an example from the prompt as its answer (§3a item 7).
 3. **Experts for the exact part.** The best expert is written by a large model when it gets the separate task "do this as well as possible": in our measurement it wrote a stochastic optimization in 15–20 minutes that beat our fast optimizer by 5 %. Check the expert on the example set and at scale: that same code broke on a chain of more than 9 stores because it parsed store numbers as a single digit.
 4. **If the model assembles a solution from parts, build a task language per §3a.** Its checks must check meaning, not form. If a check lets through a plan that does not cover demand, the model learns to write short safe plans: fewer violations, worse money (+159 %). A refusal must say what is wrong and in which line: "milk, S2, Friday, 340 l short".
 5. **The environment holds the order of calls.** Give the model tools step by step: one tool is open on a step, the rest are unavailable. If the model answers without calling the required tool, reply "Call X first". Data the model could distort is filled in by the environment, not by the model. On the orders task this gave 50 of 50 instead of 12 of 50.
 6. **Leave decisions to the model.** Choosing a strategy, reading a note ("festival near store S2 on Friday"), answering a person. In purchasing, reading the notes saved another 3 % on holiday weeks.
-7. **Rules: few.** Each rule must change something in behaviour. Don't copy general profile rules into the agent.
-8. **Concepts: for facts.** Catalog, reference data, deadlines, codes.
+7. **Rules: few.** Each rule must change something in behaviour. Don't copy general profile rules into the agent. The platform inserts every rule into every call, and it is paid for in tokens on every turn (H137).
+8. **Concepts: for facts, words of the language and the order of calls.** Catalog, reference data, deadlines, codes; translation of task phrases into words of the language; a ready sequence of calls without computation. Keep them in large blocks: after 35 small concepts were merged into 14 large ones the agent wrote a series in 75 seconds, while before the run was cut off at 120 seconds. A constraint that must always hold goes into the check of an expert or a handler: the model reads a concept as a request (measured 04.11–02.12.2026, H149).
 9. **Sleep: last,** and only on what is visible in the corrections log.
 10. **Run it as a ladder.** Add one part at a time and measure each step on the same set. Write the result next to the prediction, including the predictions that didn't come true.
 
@@ -57,12 +57,13 @@ A task language is needed when the model must compose a new solution from parts:
 
 1. **The level of intent, not of result.** The model writes what is needed ("a socket with clearance here", "S1 milk: cover demand with a 1.1 margin, buy from Wholesale", "festival on Friday near S2, ×1.8"), and the language derives the exact quantities. If in the language the model writes numbers that need computing, the language is bad: in purchasing such a language gave +120…159 % against the optimizer; a strategy-level language gave +4.7 %.
 2. **Precision is built into the language.** Joints, clearances, supports, minimum orders, shelf lives are built and enforced by the language itself. The language must have no words that can express a violation. A check after generation stays, but for what cannot be built in.
-3. **An error names the line and the reason.** That way the model fixes the program on the second attempt (in 3D: 4–6 tasks of 30 solved after the first error). A general error without a line does not help: in Python the model sent the same program again.
+3. **An error names the line and the reason and says what is allowed instead.** That way the model fixes the program on the second attempt (in 3D: 4–6 tasks of 30 solved after the first error). A general error without a line does not help: in Python the model sent the same program again. A line and a reason are not enough (measured 03.11–23.11.2026, H148): a refusal also lists the allowed values and, where possible, gives a ready correct construction. No prompt version wrote the `holds` construction in 14 requests; once the refusal started offering a ready line, both versions wrote it (4 of 8 correct each). On malformed input the handler answers with a refusal carrying a code and a reason, not with an exception: a number in place of a dictionary crashed the check on the second day of a run, and once the refusal code `form` appeared, 298 refusals became visible.
 4. **The language grows from the model's errors.** Each model error either corrects existing grammar tokens or creates new ones; depending on the error type a check is added as well (forma 3.0 → 3.1 → v31e added print and joint rules). This is done automatically by a separate agent set up for such edits, and a strong model suits it best: a strong model tunes the language for a weak one (platform architect, 10.11.2026). The language adapts to the model; the model is not retrained.
 4a. **A rule as a forbidden combination.** The platform architect's example: the language has an action `go` and a signal `red`. The check forbids them to stand together and replies "you may only go on green". This way one persistent model error is closed by one language rule. This is what "read 10 as 15" means: don't change the model, write a rule that brings its answer to the required one.
 4b. **The customer defines correctness.** What counts as correct is decided by an industry reference (benchmark) or a person at the company. If the company counts differently from the industry, the language and checks are built for the company.
 5. **One language per domain.** The same word means different things in different tasks, so a language and its handler live in their own container.
 6. **A library of helpers on a general language does not replace a task language.** Python with `grow` and `check` helpers gave 0 of 30 where the task language gave 17 of 30: the model still had words it could get wrong.
+7. **A small model hands in an example from the prompt as its answer.** Measured 04.11–02.12.2026 (H149): the model pasted the example "point 3 load up to 12 kg" verbatim into 19 intents of 30; with numbers in the example the score was 2616, without them 2862. Write a command example with placeholders N and K, or with the caption "an example for a different case, don't copy the numbers". Don't put ready lines of the language into the prompt: the handler itself lists the moves allowed in the current state.
 
 ## 3b. What a handler does
 
@@ -80,7 +81,9 @@ A handler executes a task language: the model invents, the handler does everythi
 
 **When to check (platform architect's answer, 10.11.2026).** By default the check looks at the finished program and returns an error. For very small models (around 1B) it is better to check during generation, in chunks or down to every token; the price is speed, since generation and checking alternate. In our measurements on 9B the check always ran after generation, except for the notes handler, where the model was given a response schema.
 
-**A handler is assembled from experts (T3D).** In the latest version of T3D the handler assembles its body from experts at install time (via `get`). The body can differ between companies depending on parameters: if a company considers something else correct, an expert changes and the handler is built differently for it. We have not tested this path; it is described from the platform architect's words.
+**Adjust or refuse (measured 03.11–23.11.2026, H148).** A handler has two modes, and they must not be mixed. Where nobody named the quantity, the handler may adjust the value and reports it in the `adjusted` field: line, was, became, reason. A quantity named in the task is not adjusted: only a refusal with the line and the reason. In the measurement, adjusting raised assembly from 6 to 18 of 24 tasks, while task completion fell from 6 to 5: the adjustment changed a wall whose size was named in the task.
+
+**A handler is assembled from experts (T3D).** In the latest version of T3D the handler assembles its body from experts at install time (via `get`). The body can differ between companies depending on parameters: if a company considers something else correct, an expert changes and the handler is built differently for it. The idea is described from the platform architect's words. The path has been partly tested (measured 12–14.11.2026, H145): a language of 102 modules installed in 459 seconds. Two traps were found. First: the loader fetches the language's experts on behalf of the device's default agent, not the product's agent, so check a 500 "Expert not found" answer during language install first with the question "on whose behalf does the loader run". Second: the language's modules execute in one namespace, so don't write a `from <module> import` line in them and give functions unique names. A handler body that differs between companies we have not tested.
 
 **Isolation in the CSPL sense.** Each computation and each meaning lives in its own container, both at the action level and at the level of computations and libraries. So any part can be thrown away and redone without touching the rest. This is not protection of programs from each other but a split of the work into replaceable parts.
 
@@ -98,7 +101,15 @@ What it needs:
 3. **Cases for past defects and the middle of the range** (§8a): not only the edges of thresholds, but also values between them.
 4. **Release rule:** register only a version with `register: true`. Keep the previous version for rollback. Record in the release log the handler version, the number of programs checked and the list of mismatches.
 
-Sample (not checked on the platform, this is a sketch; plug in a call to your handler):
+**Strength of the check (measured 28.10.2026, H147).** The check before replacing a handler was tried on 272 corrupted versions and 453 programs. The "programs are accepted" check let through 102 harmful versions, with invariants 58, with programs with a known result 4. On a separate exam the check let through 13 of 34. So four more items are added to the four above:
+5. **Invariants.** The class invariants are compared, not only the "program accepted" sign.
+6. **A set of programs with a known result.** A match with the handler's previous answer alone is not enough.
+7. **Testing the check itself** on deliberately corrupted handler versions.
+8. **Separate tuning and exam sets.** The set the check was tuned on does not serve as its exam.
+
+Outside, state the number of cases checked, not "the check will not miss an error".
+
+Sample (not checked on the platform, this is a sketch; plug in a call to your handler). It compares only `got == want`: it has no invariants, no set with a known result and no test of the check itself; add them per items 5–8:
 
 ```python
 import json
@@ -144,10 +155,11 @@ What follows:
 Checked on the live platform. If a fact is more than a month old, re-check it before building on it.
 
 **Calls**
-- REST: `POST https://api.extella.ai/api/expert/run` with `{"name", "params", "targets": [device_id]}`. Always pass `targets`. Without it the call goes to the wrong place: the author's machine, the cloud, or the agent's default device.
+- REST: `POST https://api.extella.ai/api/expert/run` with `{"name", "params", "targets": [device_id]}`. Always pass `targets` when the expert needs the device's files, programs or data. Without it such a call goes to the wrong place: the author's machine, the cloud, or the agent's default device. A self-contained expert (the data is in the code, it reads no files) runs in the cloud with `X-Agent-Id` and without `targets`: three measurements on 19–20.11.2026, from 3.2 to 7 seconds per call (H135).
 - `targets` takes the **device_id**, not the `target_id` from `search_targets`. With a `target_id` you get "Target … is unavailable" while the device is alive.
-- A long call returns a `task_id` and the line "deferred, use task_id as reference". That is not the result: poll `tasks/check` until the outcome arrives.
-- One call to a device takes 5–9 seconds. The time goes to the queue and the listener's polling, not to execution. Don't make a hundred small calls through the platform one by one: run the fan-out inside a single expert on the device.
+- A long call (in the measurements, from about 50 seconds) returns a `task_id` and the line "deferred, use task_id as reference". That is neither the result nor an error: poll `tasks/check` by `task_id` until the outcome arrives, and set your own waiting ceiling. The computation on the device keeps running meanwhile, and a repeated call of the same computation leaves a second process (measured 14–28.11.2026, H127). Build the time limit into the expert's program itself.
+- The status of an agent run is read at a different address, not `tasks/check`: a background `agent/run` (`"background": true`) returns a `task_id`, and the status comes from `/api/agent/run/status`, POST only (`GET` answers 405), with the `task_id` both in the query string and in the body. There is no way to cancel a run (measured 13–28.11.2026, H131).
+- Write the time of a call to a device with its date, path and spread (H134); the earlier line "5–9 seconds" stood here without a date or a path. Measurements: 02.10.2026 a call took 7–9 seconds, of which the handler took 0.07; 08.11.2026 75 expert calls on a server, median 1.7 seconds, worst 2.9; 15.11.2026 a run on a laptop took 9.0–9.4 seconds; 23.11.2026 a full round trip took 3.0–6.4 seconds; 27.11.2026 the platform answered in 50 seconds each. The time goes to the queue and the listener's polling, not to execution. A device executes calls one after another (measured 14.11.2026, H127): 1 call 2.78 seconds, 8 simultaneous 8.80, a ceiling of about 0.85 calls per second, no more than 4–5 threads per device. Don't make a hundred small calls through the platform one by one: run the fan-out inside a single expert on the device.
 - The `app-agent/run` response is nested four layers deep (text, OS envelope, core envelope, the expert's JSON string). A parser limited to four steps loses the last layer: leave headroom and test on a real response.
 
 **Experts**
@@ -155,23 +167,24 @@ Checked on the live platform. If a fact is more than a month old, re-check it be
 - Packages: `$extens("include.py")`, then `include("import X", ["extella-pip install X==version"])`. Pin the version: `pulp` 3.x changed its interface, and code written for 2.9 fails.
 - `expert/save` cuts off the trailing newline. Compare `code.rstrip("\n") == expert_code.rstrip("\n")`.
 - Save a product's expert in the product agent's scope (`X-Agent-Id`, `global: false`) and read it back after writing.
-- The platform does not pass the API key to an expert. Call the model from an expert via the product agent's `/api/agent/run`.
+- The platform does not pass the API key to an expert. Call the model from an expert via the product agent's `/api/agent/run`. Don't put the key itself into the call parameters or into the expert's default parameters (the latter seen once, 12.11.2026): the expert reads a secret on the device (H162).
 
 **Handlers (narrow languages)**
 - Registration: a fython expert holding the handler text calls `disnet.Disnet(url="https://disnet.extella.ai").container(code=…, func_name=language, container_path=language, kwargs=…, cspl_type="fython", push=False)`.
-- The handler text must contain no backslash at all: `chr(10)` instead of `"\n"`, `[0-9]` instead of `\d`. Otherwise registration "succeeds" and the call gives "'str' object is not callable".
-- After registration check: `type(disnet.Disnet(save_directory=…).run(container_path=language))` must be function.
-- The built-in modes `shell`, `interpreter`, `parallel_task`, `wait_tasks` don't exist on devices. You need your own handlers.
+- The handler text must contain no backslash at all: `chr(10)` instead of `"\n"`, `[0-9]` instead of `\d`. Otherwise registration "succeeds" and the call gives "'str' object is not callable". This answer has two more causes (measured 12.11 and 25.11.2026, H143): the language's handler is not registered on the target device; the previous link of the install chain did not come up (the base container `cspl_builder_code` is missing). On 25.11 the backslash was named as the cause first, and a check disproved it. Order of checking: the expert's `cspl` value and the handler's presence on the device, then the install chain, and only after that the backslash.
+- After registration check: `type(disnet.Disnet(save_directory=…).run(container_path=language))` must be function. The same call is the standard and the only working way to call a handler from an expert and from another handler on the same device (measured 27.10, 05.11, 15.11 and 02.12.2026, H146). Don't build on `include`, `run_expert`, `call_expert` inside expert code or on calling an expert by name.
+- The built-in modes `shell`, `interpreter`, `parallel_task`, `wait_tasks` don't exist on devices. You need your own handlers. Needs re-checking: `EXTELLA_AI_ONBOARDING.md` describes installing the nohup and shell handlers as a step of preparing a new device, and on 06.11.2026 it was seen once that `cspl_builder_code` is not built in either and is put in place by an installer; the discrepancy has not been resolved live, noted 07.12.2026. Until it is measured, check that the mode is present on the target device.
 - The listener on a Mac runs with its own Python and without Homebrew in PATH. Call external programs by full path.
 
 **Agent**
-- The agent's `instructions` field belongs to its author: rewriting it is allowed, it is the author's right. Know the price: the field holds the platform core (~109 thousand characters), and writing `agent/update {"instructions": …}` replaces it entirely. This standard's baseline is to keep the core and add your hints as a rule (`add_rule`). Rewrite the instructions when you deliberately change the agent's behaviour, and keep them in a file so there is a way back.
-- `/rules/list` returns the profile's general rules together with yours. A small model loops on them and drops to 0 of 50. In measurements and in working agents, filter the rules down to your own.
+- The agent's `instructions` field belongs to its author: rewriting it is allowed, it is the author's right. Know the price: the field holds the platform core (~109 thousand characters), and writing `agent/update {"instructions": …}` replaces it entirely. In every `agent/update` also pass the full `tools` and `mcpServerNames` lists: a call with the `instructions` field alone reset them with no error message (measured 20.10 and 04.11.2026, H139). Read the agent back after the update. This standard's baseline is to keep the core and add your hints as a rule (`add_rule`). The price of this path: the core takes about 30 thousand tokens and goes to the model on every step of the agent, and every rule is paid for in every call as well (H136, H137). Rules are added by the author; on an agent handed to a customer the `add_rule` tool is removed (H138). Rewrite the instructions when you deliberately change the agent's behaviour, and keep them in a file so there is a way back.
+- `/rules/list` returns the profile's general rules together with yours. A small model loops on them and drops to 0 of 50. In measurements and in working agents, filter the rules down to your own. The platform itself inserts every rule visible to the agent into every call; `list_rules` is not needed for that. The limit is 232 rules (32 system and 200 of your own); the 233rd is rejected with HTTP 500. In the 08.11.2026 measurement the rules reached the prompt only after platform tools were connected to the agent (measured 08.11–04.12.2026, H137). For a new agent `rules/list` returned 32 system entries with an empty `id`, and they cannot be addressed: pick your own rules by the `rule_id` values saved from the `rules/add` answer (measured 03–04.12.2026, H161).
 - An agent is attached to a product only when the listing is created (`publish-stream` with `source_id`, `source_type=agent`, `attach_agent=1`).
-- Installing from the store: `deploy_mode: new` copies the author's instructions and tools; `existing` doesn't carry them over. Install a product with an agent as a new agent.
+- Installing from the store: `deploy_mode: new` copies the author's instructions and tools; `existing` doesn't carry them over and still reports success (measured 20.10–23.11.2026, H154). Do the first install of a product with an agent as a new agent. The `existing` mode is for updating an already installed product, with the identifier of the agent created at the first install. Write the instruction to install as a new agent as the first line of the listing description.
 
 **Local model**
 - There is one Ollama on the machine for everyone. Different `num_ctx` values across parallel clients cause starvation. Keep `num_ctx` at 4096 and don't run two heavy runs at once: a model step grows from a minute to 7–20 minutes.
+- The agent runs in the cloud and does not see a local model by itself. Open a temporary public address for it only for the duration of the measurement and with an access key. After the measurement close the port, stop the tunnel and delete the key (measured 26.10.2026: an answer in 197 seconds, access removed right after the measurement; H141).
 
 **Expert versions (a separate MCP build, 10.11.2026)**
 - `save_expert` in this build saves an expert as versions (v1, v2, …) with a description of the change, like a commit.
@@ -187,6 +200,11 @@ Checked on the live platform. If a fact is more than a month old, re-check it be
 - 50 variants for the final result. 20 is fine for scouting, but write the rule for topping up to 50 in advance (for example, "adjacent steps differ by less than 20 points, so we top up both").
 - Record predictions that didn't come true too. They are what moves understanding forward.
 - Compare against a large model on the same data, otherwise the conclusion "the environment is needed" isn't proven.
+- In the log of every run write the model name taken from the call's response, not from the settings and not from intent. Otherwise the result is attributed to the wrong model: on 17.11.2026 a day of measurements was attributed to one model while another one was answering (H140). The author chooses the model; the report names it exactly.
+- Before comparing two variants, run one variant twice without changes and record the spread. A difference smaller than the spread is neither a win nor a loss: two byte-identical runs gave "got there in 4 rounds" and "did not get there in 7" (measured 14–30.11.2026, H152).
+- The compared sides run within the same day and on the same bench. The same model, tasks and program set gave 49 and 30 solved of 60 two days apart.
+- Keep a "code without a model" column in the measurement. If it gives the same result, the conclusion is about the program, not about the model.
+- Before concluding "the model can't cope", check the task: after two facts were added to the task, check refusals fell from 54 % to 9 %. The remaining requirements for a comparison: H152.
 
 ## 7. What can be said outside
 
@@ -249,6 +267,10 @@ relative steps frozen              all steps to one point
 This costs an order of magnitude more than a refusal, because it compiles and looks like work. So in the language there is always a refusal with the name, the number and the line number instead of a default substitution or silent clipping.
 
 Check the **middle of the range** in the set, not only the edge. The case "overload 116 % is rejected" kept passing after the limit in code was raised from 70 to 100: the refusal stayed, while an 85 % load started to pass silently. The gap was found by acceptance that added a case right between the thresholds.
+
+A sixth case of the same class: **a failed check with `ok: true`** (measured 20.10–03.12.2026, H147). With the requirement "mass no more than 25 g" and an actual 32.2 g the handler wrote `assert mass failed` and left `ok: true`, and the agent wrote "assembled correctly" in its report. A failed check, a skipped line and an unknown word return `ok: false`. In the language's acceptance keep a case that must return exactly a refusal, not `ok: true` with a warning.
+
+What to add to the set (measured 12.11–06.12.2026, H153): unseen tasks of the same kind, edge inputs, recomputing the outcome from the decision log, and measuring the checker itself (repeat noise and the share of false remarks).
 
 ### Conversation chain
 

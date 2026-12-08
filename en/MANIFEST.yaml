@@ -146,6 +146,48 @@ docs:
   - {ru: rules/H19-тер.md, en: en/rules/H19-тер.md}
   - {ru: rules/H120.md, en: en/rules/H120.md}
   - {ru: rules/H121.md, en: en/rules/H121.md}
+  - {ru: rules/H122.md, en: en/rules/H122.md}
+  - {ru: rules/H123.md, en: en/rules/H123.md}
+  - {ru: rules/H124.md, en: en/rules/H124.md}
+  - {ru: rules/H125.md, en: en/rules/H125.md}
+  - {ru: rules/H126.md, en: en/rules/H126.md}
+  - {ru: rules/H127.md, en: en/rules/H127.md}
+  - {ru: rules/H128.md, en: en/rules/H128.md}
+  - {ru: rules/H129.md, en: en/rules/H129.md}
+  - {ru: rules/H130.md, en: en/rules/H130.md}
+  - {ru: rules/H131.md, en: en/rules/H131.md}
+  - {ru: rules/H132.md, en: en/rules/H132.md}
+  - {ru: rules/H133.md, en: en/rules/H133.md}
+  - {ru: rules/H134.md, en: en/rules/H134.md}
+  - {ru: rules/H135.md, en: en/rules/H135.md}
+  - {ru: rules/H136.md, en: en/rules/H136.md}
+  - {ru: rules/H137.md, en: en/rules/H137.md}
+  - {ru: rules/H138.md, en: en/rules/H138.md}
+  - {ru: rules/H139.md, en: en/rules/H139.md}
+  - {ru: rules/H140.md, en: en/rules/H140.md}
+  - {ru: rules/H141.md, en: en/rules/H141.md}
+  - {ru: rules/H142.md, en: en/rules/H142.md}
+  - {ru: rules/H143.md, en: en/rules/H143.md}
+  - {ru: rules/H144.md, en: en/rules/H144.md}
+  - {ru: rules/H145.md, en: en/rules/H145.md}
+  - {ru: rules/H146.md, en: en/rules/H146.md}
+  - {ru: rules/H147.md, en: en/rules/H147.md}
+  - {ru: rules/H148.md, en: en/rules/H148.md}
+  - {ru: rules/H149.md, en: en/rules/H149.md}
+  - {ru: rules/H150.md, en: en/rules/H150.md}
+  - {ru: rules/H151.md, en: en/rules/H151.md}
+  - {ru: rules/H152.md, en: en/rules/H152.md}
+  - {ru: rules/H153.md, en: en/rules/H153.md}
+  - {ru: rules/H154.md, en: en/rules/H154.md}
+  - {ru: rules/H155.md, en: en/rules/H155.md}
+  - {ru: rules/H156.md, en: en/rules/H156.md}
+  - {ru: rules/H157.md, en: en/rules/H157.md}
+  - {ru: rules/H158.md, en: en/rules/H158.md}
+  - {ru: rules/H159.md, en: en/rules/H159.md}
+  - {ru: rules/H160.md, en: en/rules/H160.md}
+  - {ru: rules/H161.md, en: en/rules/H161.md}
+  - {ru: rules/H162.md, en: en/rules/H162.md}
+  - {ru: rules/H163.md, en: en/rules/H163.md}
   - {ru: EXTELLA_AI_ONBOARDING.md, en: en/EXTELLA_AI_ONBOARDING.md}
   - {ru: DOCTOR_STANDARD.md, en: en/DOCTOR_STANDARD.md}
   - {ru: AGENT_START.md, en: en/AGENT_START.md}
