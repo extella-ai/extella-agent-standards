@@ -1,4 +1,4 @@
-<!-- source: RUNBOOK_STORE_PUBLISH.md sha256:3e440ef2928049373a5a2b6b147ccc2b9891abc665c9ce28d1ab3f23f566ed03 -->
+<!-- source: RUNBOOK_STORE_PUBLISH.md sha256:9232e4a7dff0d18a725f7674af3eafed71b1e7e6337952a0418f70d01f115e2a -->
 
 # Runbook: publish a product to the OS store (Codex → Store)
 
@@ -34,9 +34,9 @@ disallowed the file, the chat declared a blocker and stopped work (reviewed 24 S
 The file is just one of the places the key can live; any valid account key works,
 including one a human created in `Library → System → Tokens`.
 
-The measurement was made on 24.09.2026, before keys were bound to agents (26.11.2026,
-H122). Needs re-checking: whether the store accepts the key of any agent of the account,
-noted 07.12.2026.
+The measurement of 24.09.2026 was repeated on 08.12.2026, after keys were bound to agents
+(H122): the store accepted a key bound to the default agent (HTTP 200). A key of another
+agent was not tested.
 
 **Never print secrets** (H71): diagnostics should output only named fields (response
 code, `listing_id`, `version_id`), never the raw response, headers, or the whole

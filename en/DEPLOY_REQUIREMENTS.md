@@ -1,4 +1,4 @@
-<!-- source: DEPLOY_REQUIREMENTS.md sha256:5f36b3addc87d8f0e55c6fe473af6066907dcfe0079c853caf6a5815d9001c72 -->
+<!-- source: DEPLOY_REQUIREMENTS.md sha256:3686b5aa3f867cbfd19dc9248d2e3e5b86c78d09edbf06ddd9df3b73e07271d1 -->
 
 # Agent requirements for a rollout to happen
 
@@ -1805,9 +1805,18 @@ kilobytes arrived, while 586 kilobytes gave the refusal "Task completed but uplo
 the second boundary lies between 308 and 586 kilobytes. The expert writes a large result to a file
 on the device and returns a summary in the answer.
 
-*Needs re-verification:* the measurement of 6 Nov 2026 where a handler on a server returned a
-296 KB file and allows up to 2.5 MB. Probably that is a file served by the server handler, not an
-expert's answer, and it does not contradict the ceiling. Not verified, noted 7 Dec 2026.
+**Measurement of 8 Dec 2026: the cloud has no such boundary.** A one-off `fython` expert
+returned a string of a given length through direct `expert/run`. Answers from 1 KB to 20 MB
+all arrived with HTTP 200, 20 MB in 9 seconds. The value comes in the body twice: as the
+`result` field and as the `Result: …` line of `execution_log`, so the body is twice the size
+of the result.
+The same expert with the `targets` field ran in the same place, in the cloud: the machine mark
+in the answer was identical. The `targets` field alone does not move a `fython` expert to a
+device.
+Hence: the boundary between 308 and 586 KB belongs to an answer that a device uploads to the
+platform. That path was not re-measured on 8 Dec 2026.
+The measurement of 6 Nov 2026, where a handler on a server returned a 296 KB file, is about a
+file, not an expert's answer; it was not re-measured.
 
 **Workaround.** A response above the threshold gets compressed, encoded, and flagged with a
 separate field; the shell recognizes the flag and decompresses it with the browser's own
@@ -2335,10 +2344,10 @@ HTTP 500. Structured data yields more tokens per byte, so its ceiling is three t
 Two independent findings from memory saw the refusal at ~26 and ~31 KB — their data had a
 different density. A failed write leaves nothing behind (`kv/remove` answers
 `deleted: false`).
-Needs re-verification: the name of the delete command. Here the measurement of 22 Oct 2026 names
-it `kv/remove`; on 3–4 Dec 2026 the working form measured was `kv/delete {"key"}` (H161). The two
-names were not compared on the same day; compare them with a live call on a one-off key. Noted
-7 Dec 2026.
+**The name of the delete command: measurement of 8 Dec 2026.** `kv/remove` and `kv/delete` were
+compared on the same day on a one-off key. Both, with the body `{"key"}`, answer
+`{"status": "success", "deleted": true}` and delete the record. For a missing key both answer
+`deleted: false`. Reading a deleted key (`kv/get`) answers HTTP 500 "Key not found", not 404.
 
 **Rule:** keep a structured KV value **under 12 KB** (headroom below 16 KB) and text under
 40 KB; split anything larger into shard keys. Confirm every write by reading it back:
@@ -4409,8 +4418,11 @@ happen.
 4. **The key is never forwarded.** Not into chat, not to a colleague, not into a ticket:
    it gives full access to the account, up to deleting the agent. Every machine and
    every person has its own key.
-   Needs re-verification: the scope of a key's access after keys were bound to agents on
-   26 Nov 2026 (H122). Until measured, a key is treated as full access. Noted 7 Dec 2026.
+   Measurement of 8 Dec 2026, a key with `global: false` bound to one agent. `token/validate`
+   returns the fields `agent_id` and `made_agents`. The key reads its own agent and the agents
+   in `made_agents`, and with their `X-Agent-Id` reads their storage. For an agent outside that
+   list it answers 403 "This token works only with its own agent". `agent/list` shows only
+   those agents. Deleting an agent was not tested. The rule stands: a key is never forwarded.
 5. **Key ready is not connected yet (Guide audit, 26 Oct 2026).** A working link takes four
    distinct steps, each named on its own: the key is on the machine → the chosen client is
    configured (`tools/connect_mcp.py --client claude|codex`) → the client is restarted →
@@ -4456,9 +4468,10 @@ a person created in `Library → System → Tokens`), address the store with the
 `X-Extella-Token` header, the core with `X-Auth-Token`. Verify by fact:
 `GET /api/my-listings` on `os.extella.ai`.
 
-*Needs re-verification:* the words "any valid account key" were written before keys were bound to
-agents (since 26 Nov 2026, H122). Whether the store accepts the key of any agent of the account
-has not been measured. Noted 7 Dec 2026.
+**Measurement of 8 Dec 2026, after keys were bound to agents (H122).** A key with
+`global: false` bound to one agent, sent in the `X-Extella-Token` header, got HTTP 200 from
+`GET /api/my-listings`. The same key in `X-Auth-Token` got 401. The rule holds. One key was
+measured, bound to the default agent; a key of another agent was not tested.
 
 **The price of the earlier misconception — the client's paid-for learning.** An
 external chat read in our own runbook that "the personal OS token lives in
@@ -5409,7 +5422,8 @@ reference. In the `expert/save` body the names `params`, `expert_params` and
 5. Pass an empty value (`null`, `[]`, `{}`) inside an object or as a string.
 6. The expert writes a large result to a file on the device and returns a summary in
    the answer. The answer ceiling depends on the path: about 200 kilobytes through the
-   window (H40), between 308 and 586 kilobytes on a direct `expert/run`.
+   window (H40), between 308 and 586 kilobytes when a device uploads the answer. In the cloud, on a
+   direct `expert/run`, 20 MB arrived (measured 8 Dec 2026, H40).
 7. Pass expert parameters in the `expert/save` body in the `kwargs` field;
    `expert/get` returns them in the `expert_params` field.
 

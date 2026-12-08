@@ -1,4 +1,4 @@
-<!-- source: TEAM_PROTOCOL.md sha256:af00055d9d7f2d0bcef2133334f10ab43452d105968628c2a5220b5869cf4c48 -->
+<!-- source: TEAM_PROTOCOL.md sha256:8b882e1a19d751bbf14b3de2f3faee5c1c5afc6abbe0208c7c88c6ed6e63c988 -->
 
 # Extella multi-agent team protocol (approved by the owner on 24 Jul 2026)
 
@@ -31,9 +31,9 @@ Alongside this file: `EXTELLA_AI_ONBOARDING.md` (the platform canon) and `docs/W
 5. **Gates are mandatory** before handing off: `preflight_ui.sh` ("ALL CLEAR"), `smoke_e2e.py`
    (all green), and for the engine — the live `live_wizard_agentic_e2e.py` green TWICE IN A ROW.
 6. **The platform canon** (EXTELLA_AI_ONBOARDING.md, the repo's CLAUDE.md): the author chooses the client agent's model, names it in the
-   passport and measures the agent on it (H140); never print secrets; the platform sends "not found" as an HTTP 500 — that's "empty," not
-   a lost connection (needs re-verification: EXTELLA_AI_ONBOARDING.md §3 names a 404 since 23 Nov 2026,
-   not checked live, noted 7 Dec 2026); 5xx/timeout ≠ failure (retry); a mute refusal = a defect — the reason must
+   passport and measures the agent on it (H140); never print secrets; "not found" depends on the call (measured 8 Dec 2026): a missing expert in `expert/run` and
+   `expert/get` gives HTTP 404 "Expert not found", a missing key in `kv/get` gives HTTP 500
+   "Key not found"; both mean "empty," not a lost connection; 5xx/timeout ≠ failure (retry); a mute refusal = a defect — the reason must
    arrive in words.
 7. **Private code is not published on GitHub** — it's distributed as a zip from
    files.82-115-42-21.sslip.io (a secret scan is mandatory).
