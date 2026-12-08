@@ -1,4 +1,4 @@
-<!-- source: DEPLOY_REQUIREMENTS.md sha256:3686b5aa3f867cbfd19dc9248d2e3e5b86c78d09edbf06ddd9df3b73e07271d1 -->
+<!-- source: DEPLOY_REQUIREMENTS.md sha256:f1164c075a9a8c7a9cdb76d41a9dd1c644c94b8a4216eb8055e928b877f01da1 -->
 
 # Agent requirements for a rollout to happen
 
@@ -1805,16 +1805,20 @@ kilobytes arrived, while 586 kilobytes gave the refusal "Task completed but uplo
 the second boundary lies between 308 and 586 kilobytes. The expert writes a large result to a file
 on the device and returns a summary in the answer.
 
-**Measurement of 8 Dec 2026: the cloud has no such boundary.** A one-off `fython` expert
-returned a string of a given length through direct `expert/run`. Answers from 1 KB to 20 MB
-all arrived with HTTP 200, 20 MB in 9 seconds. The value comes in the body twice: as the
-`result` field and as the `Result: …` line of `execution_log`, so the body is twice the size
-of the result.
-The same expert with the `targets` field ran in the same place, in the cloud: the machine mark
-in the answer was identical. The `targets` field alone does not move a `fython` expert to a
-device.
-Hence: the boundary between 308 and 586 KB belongs to an answer that a device uploads to the
-platform. That path was not re-measured on 8 Dec 2026.
+**Measurement of 8 Dec 2026: the boundary was not reproduced on either path.** A one-off
+`fython` expert returned a string of a given length through direct `expert/run`.
+With the `targets` of a device (macOS, listener running), answers from 1 KB to 20 MB arrived:
+all with HTTP 200, synchronously, 20 MB in 13 seconds. The machine mark in the answer
+confirmed that the expert ran on that device.
+Without `targets`, and with the `targets` of the default device, answers up to 20 MB arrived
+too, 20 MB in 9 seconds. Both calls ran on one and the same Linux machine. Whether that is
+the cloud or the agent's default device was not established by this measurement.
+The value comes in the body twice: as the `result` field and as the `Result: …` line of
+`execution_log`, so the body is twice the size of the result.
+The refusal "Task completed but upload result failed" was obtained in the measurements of
+18 Oct–20 Nov 2026. All calls of 8 Dec 2026 returned synchronously; the deferred path with a
+`task_id` was not measured. Until it is, the expert still writes a large result to a file
+and returns a summary.
 The measurement of 6 Nov 2026, where a handler on a server returned a 296 KB file, is about a
 file, not an expert's answer; it was not re-measured.
 
@@ -5422,8 +5426,9 @@ reference. In the `expert/save` body the names `params`, `expert_params` and
 5. Pass an empty value (`null`, `[]`, `{}`) inside an object or as a string.
 6. The expert writes a large result to a file on the device and returns a summary in
    the answer. The answer ceiling depends on the path: about 200 kilobytes through the
-   window (H40), between 308 and 586 kilobytes when a device uploads the answer. In the cloud, on a
-   direct `expert/run`, 20 MB arrived (measured 8 Dec 2026, H40).
+   window (H40), between 308 and 586 kilobytes on a direct `expert/run` by the measurements of
+   18 Oct–20 Nov 2026. The measurement of 8 Dec 2026 did not reproduce it: synchronous
+   answers up to 20 MB arrived (H40).
 7. Pass expert parameters in the `expert/save` body in the `kwargs` field;
    `expert/get` returns them in the `expert_params` field.
 
