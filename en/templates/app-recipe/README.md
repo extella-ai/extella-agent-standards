@@ -1,4 +1,4 @@
-<!-- source: templates/app-recipe/README.md sha256:3e4556f276ac03a610136553a59e9245754b98bd5ddba485521cac9272c29e8c -->
+<!-- source: templates/app-recipe/README.md sha256:8967002a2ecbd8217f3abf206c67fddd3ef4afbdab8d5db406185a56b4b43a03 -->
 
 # Recipe for a new Extella app
 
@@ -90,7 +90,7 @@ before the user sees a correct result.
 | `Execution Error … (<container>, line 1)` | This is the H104 signature: the platform picked a computer from a different account. Show the reason, a Device ID field, and a "Work through this device" button; verify it with an explicit `targets`. |
 | The device wasn't resolved, without the H104 signature | Show the reason in words and leave retry available; don't open the manual field. |
 | Need to remember the Device ID | Don't use `localStorage`: the sandbox answers with `SecurityError`. Keep the ID only in the window's memory and ask for it again on reopening. |
-| The key expired | `app_token` lives two hours; ask the person to refresh the Extella window. |
+| The key expired | The stated lifetime of `app_token` is two hours; on a 401 ask the person to refresh the Extella window. The lifetime is stated, not measured: one run on 07.12.2026 gave 44 calls without a 401 after the two hours had passed. Needs re-checking: the real lifetime of `app_token`, noted 07.12.2026. |
 | Blank page at `/` | The zip must have `index.html` at the root, not in an extra folder. Checked by `tools/build.py`. |
 | Hung `prompt()` | Don't use `prompt`, `alert`, `confirm` in the interface. Only your own modal windows or built-in fields. |
 | Response larger than 200 KB | The expert returns a short summary and writes large data to the target app/file; the panel gets a link, an id, or a summary. |

@@ -1,4 +1,4 @@
-<!-- source: PROMPT_UPDATE_AGENT.md sha256:b966c24b672fe672dfac55cff03b046fdf3730b3c3ae8dbe88ac8dfa44bbf85c -->
+<!-- source: PROMPT_UPDATE_AGENT.md sha256:0999d0a7b56ec808ffa0cc55083b6f4f7e44035ef2be45cef7c80d1ece747eeb -->
 
 # Prompt "update the product to the standards" — handout version
 
@@ -46,7 +46,8 @@ for consumers beforehand, smoke-test afterward.
    conclusion that "the sandbox can't reach the device" — that conclusion is
    overturned.**
 4. **Speed dictates the architecture.** 13–17 seconds per call versus 6 milliseconds
-   for a local bridge. That means **one snapshot call** instead of many small ones: the
+   for a local bridge (measured 12 Aug 2026, path "page → OS → core → listener"; other paths
+   measured 1.7–9.4 s in November 2026, H134). That means **one snapshot call** instead of many small ones: the
    expert gathers device state and returns it in a single response. Porting the
    interface "as is" will produce an unusable interface.
 5. **`{{token}}` is fully capable and expensive, not forbidden (H11).** It triggers a

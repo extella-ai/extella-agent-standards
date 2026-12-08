@@ -270,13 +270,13 @@ def selftest():
         print("PASS: паспорт без границ — кабинет не собирается (тот же гейт, что на выпуске)")
 
     mixed = json.loads(json.dumps(GOOD))
-    mixed["components"]["platform_agents"][0]["provider_expected"] = "anthropic"
+    mixed["components"]["platform_agents"][0]["provider_expected"] = "?"
     try:
         build(mixed)
         ok = False
-        print("FAIL: агент на чужом провайдере не должен давать кабинет")
+        print("FAIL: агент с провайдером-заглушкой не должен давать кабинет")
     except ValueError:
-        print("PASS: агент-компонент не на Qwen — кабинет не собирается (канон)")
+        print("PASS: провайдер агента-компонента назван заглушкой — кабинет не собирается (канон)")
 
     comp = build(json.loads(json.dumps(GOOD)),
                  agent_passports=[json.loads(AGENT_GOOD_JSON)])

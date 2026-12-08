@@ -56,6 +56,13 @@ DANGEROUS_ROOTS = (
     "create_agent", "agent_create", "create_profile", "profile_create",
 )
 
+# Самозапись (H138, замер 14.11–04.12.2026): агент с записью правил без просьбы
+# дописывает себе правила и меняет собственное поведение, агент с выпуском токенов
+# выпустил ключ и напечатал его в чат. У агента, который передаётся клиенту, оба
+# инструмента снимаются. `create_token` уже красный выше; запись правил выводится
+# замечанием: код выхода она не меняет, но в отчёте видна.
+SELF_WRITE_ROOTS = ("add_rule", "rules_add", "create_token", "token_generate")
+
 # Минимум, без которого продуктовый агент не работает вовсе.
 REQUIRED_ROOTS = ("run_expert", "check_task")
 
@@ -117,6 +124,7 @@ def audit(agent: dict) -> dict:
     return {
         "id": agent.get("id"), "name": agent.get("name"), "count": len(tools),
         "blanket": blanket, "dangerous": dangerous, "missing": missing,
+        "самозапись": sorted({r for r in roots if r in SELF_WRITE_ROOTS}),
         "устаревшие": устаревшие_имена(tools),
         # Сплошной допуск делает список галочек недействительным: фактические права —
         # весь сервер, а значит и всё опасное в нём.
@@ -138,6 +146,10 @@ def report(result: dict) -> bool:
         print("      опасные галочки: " + ", ".join(result["dangerous"]))
     if result["missing"]:
         print("      нет обязательного: " + ", ".join(result["missing"]))
+    if result["самозапись"]:
+        print("      замечание (H138): %s — агент сам меняет своё состояние;"
+              % ", ".join(result["самозапись"]))
+        print("      у агента, который передаётся клиенту, запись правил и выпуск токенов снимаются")
     if result["устаревшие"]:
         print("      имена прошлого поколения — платформа их примет, а рантайм не поднимет:")
         for старое, новое in result["устаревшие"]:
@@ -169,13 +181,28 @@ def selftest() -> int:
         if bad != expect:
             print("FAIL: «%s» оценён как %s, ожидалось %s" % (agent["name"], bad, expect))
             return 1
+    # H138: запись правил и выпуск токенов у клиентского агента видны в отчёте.
+    # add_rule — замечание (вердикт не меняет), create_token остаётся красным.
+    с_правилом = audit({"id": "a5", "name": "с записью правил", "tools": [
+        "run_expert_mcp_extella", "check_task_mcp_extella", "add_rule_mcp_extella"]})
+    if с_правилом["самозапись"] != ["add_rule"] or с_правилом["dangerous"]:
+        print("FAIL: add_rule не отмечен замечанием H138: %s" % с_правилом)
+        return 1
+    с_токеном = audit({"id": "a6", "name": "с выпуском токенов", "tools": [
+        "run_expert_mcp_extella", "check_task_mcp_extella", "create_token_mcp_extella"]})
+    if с_токеном["самозапись"] != ["create_token"] or "create_token" not in с_токеном["dangerous"]:
+        print("FAIL: create_token не отмечен: %s" % с_токеном)
+        return 1
+    if audit(cases[0][0])["самозапись"]:
+        print("FAIL: эталон без записи правил получил замечание H138")
+        return 1
     # Замена обязана быть названа: «так нельзя» без «а как можно» заставляет
     # человека искать новое имя вслепую.
     пара = устаревшие_имена(["kv_get_mcp_extella"])
     if пара != [("kv_get", "get_kv")]:
         print("FAIL: замена устаревшему имени не названа: %s" % пара)
         return 1
-    print("селфтест: сплошной допуск, удаление и имена прошлого поколения ловятся")
+    print("селфтест: сплошной допуск, удаление, имена прошлого поколения и самозапись (H138) ловятся")
     return 0
 
 

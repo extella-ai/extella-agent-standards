@@ -1,4 +1,4 @@
-<!-- source: EXTELLA_AI_ONBOARDING.md sha256:24beef60d74fb6cafa9cb6c1cbc973310ec6219e562ba988233a7f0ae871b5ca -->
+<!-- source: EXTELLA_AI_ONBOARDING.md sha256:2b3a61a746a4b8b21145823be11fb2a4e8c57ca3155c9d818182cdb92cfeb2b8 -->
 
 # Extella — onboarding for an AI agent (Codex / Claude / any LLM assistant)
 
@@ -17,7 +17,7 @@ Key entities:
 
 | Entity | What it is | Where it lives |
 |---|---|---|
-| **Agent** | An LLM with instructions and tools (Qwen 3.7 or Claude model) | cloud |
+| **Agent** | An LLM with instructions and tools (the agent's author picks the model) | cloud |
 | **Expert** | A named function in "fython" (a Python dialect), run by the cloud or on a device via the listener | cloud; runs wherever you tell it to |
 | **Concept** | A unit of knowledge with an embedding (semantic search) | cloud |
 | **Rule** | A behavioral rule for the agent | cloud |
@@ -27,19 +27,33 @@ Key entities:
 
 ## 2. THE IRON CANON (violation = broken prod or client money)
 
-1. **All client agents are the platform Qwen 3.7.** Since 23.11.2026 `agent_extella_default` is the single
+1. **The author picks the client agent's model (owner's decision of 07.12.2026).** A platform model
+   or a third-party one on the author's own key: the canon does not require one model family. Two
+   conditions are mandatory: the agent passport carries the exact model name and provider as
+   `agent/get` returns them, and the agent has been measured on that model with a real run. After
+   a change of model or provider the measurement is repeated (H140).
+   Since 23.11.2026 `agent_extella_default` is the single
    "Extella" agent that replaced the four default ones (Qwen / Minimax / Grok / Claude): it does not
    spend Extella credits and runs on the user's API key (Anthropic → Alibaba → xAI, whichever key is
    connected); without a key it shows a "connect an API key" banner. Don't use it as the "default"
-   for client scenarios and don't run loops on it (§11). BYOK/gpt-4o are
-   forbidden in client scenarios.
+   for client scenarios and don't run loops on it (§11).
 2. **An agent created via the API is born Pro-BYOK and answers `pro_key_required` on run —
    until the model is configured in the Extella interface.** The reliable path is unchanged:
-   a person in the UI "copies" the base Qwen agent (2 clicks) and hands you the id. But
+   a person in the UI "copies" the base agent (2 clicks) and hands you the id. But
    "agents cannot be created via the API" is wrong: per a training participant's report of
    28 Sep 2026, once Qwen was configured in the interface the API-created agent did answer.
    We have not confirmed this with our own probe; treat it as a condition, not a ban, and
    read `pro_key_required` as "the model is not configured", not as "this is not allowed".
+   **Measured 14.11.2026 (H125):** every agent of the account on the platform model answered
+   `pro_key_required`, the reference copy included. The model key is bound in the settings of
+   each agent separately; a binding on a neighbouring agent does not carry over to a new one.
+   After binding, the model provider itself may refuse: 401 "invalid x-api-key" or "account
+   overdue", HTTP 400 about the account, 404 on the model name, 429 on a limit. The Extella key
+   is still valid then, and the code does not change (H125, H142). After creating an agent or
+   changing its model or key, make an idle `agent/run` and read the whole answer: the agent is
+   ready when text comes back without `error.code`. Check a copy of the default agent by reading
+   `agent/get`: instructions, tools and model are set by the author, not left over from the
+   template.
 3. **Scoping: `global: true` is not universal advice but a case-by-case decision.** For a NEW
    application its objects live in its own scope; they are made shared only under a justified
    contract — otherwise another agent gets your names and you get theirs. Where sharing really
@@ -56,8 +70,8 @@ Key entities:
    flash the platform as a whole → commit. No edits "only on the platform."
 6. **Never hardcode or print secrets.** The Extella token comes from
    `~/extella_wizard/app/config.json` (or from the owner). Never into logs, chats, or commits
-   (scrub before pushing). Keep in mind: the listener itself prints the token to debug logs (a
-   known bug) — don't publish logs.
+   (scrub before pushing). Do not publish or forward listener logs: assume they contain secrets
+   (H162).
 
 ## 3. REST API — cheat sheet and traps
 
@@ -104,15 +118,30 @@ text.
 3. **`previous_response_id` works** (dialogue memory: a word from turn 1 was reproduced in turn
    2 by rid). Self-contained messages remain good practice for resilience to dropped
    connections, but it's no longer a mandatory workaround.
-4. **`background: true` in agent/run is IGNORED** (echoes back `background: false`) — there's
-   still no honest async on agent turns; for long agent work, still split it up/poll artifacts.
+4. **`background: true` in agent/run WORKS (measured 19.11.2026, H131).** The 23 Jul note
+   "ignored, no honest async" is outdated. A background run answers at once and returns
+   `task_id`. Status is read by POST only: `/api/agent/run/status?task_id=<id>` with the body
+   `{"task_id": "<id>"}`. The id is needed both in the query string and in the body; `GET` on the
+   same address answers 405. The agent's answer is in the `response` field. The 120-second limit
+   of a run is a default: the `run_timeout` parameter accepts up to 3600 seconds. There is no way
+   to cancel a run, and `run_timeout` does not stop a background run: tasks that follow one
+   another on the same device should be run synchronously with a limit. The `async: true` variant
+   with `/api/task/check` does not work for an agent.
 5. **Keyless conversations**: the platform used not to store them (`store:false`); after the
    `previous_response_id` fix, memory via `store:true` + rid works — but the transcript file
    (`sessions/<sid>_chat.json`) remains a reliable fallback.
 6. **The fine-tune output ceiling is ~22K characters.** Large JSON plans get truncated. Request
    `max_output_tokens: 16000`+, split the output, validate the JSON, and re-request the tail.
+   Needs re-checking: the `max_output_tokens: 16000`+ advice is not confirmed by the findings of
+   the 07.12.2026 review; flagged 07.12.2026.
 7. A large inline expert result may not make it through ("Task completed but upload result
-   failed") — write the result to a file (`output_path`) and return a compact summary.
+   failed") — write the result to a file (`output_path`) and return a compact summary. The
+   measured boundary on a direct `expert/run` to a device (measured 18.10–20.11.2026, H133):
+   308 KB gets through, 586 KB does not. The reverse case (H151): a large input that the model
+   rewrites into the call arguments hits the 4000-token answer limit. With a 62 KB input the
+   expert call never went out, and the run ended with status "completed" and no error. A large
+   input is read by the expert itself from a path on the device; verify `completed` by the call
+   trace, not by the status.
 
 ### Live status of platform fixes (verified in prod 23 Jul, owner's account)
 | What | Status |
@@ -128,7 +157,7 @@ text.
 | Device heartbeat: `available` in targets (#157, "staging") | ✅ already visible in prod via search_targets |
 | recursion_limit as a parameter (EXT-2) | ✅ accepted; a run of >50 steps not verified |
 | Device routing from an agent (EXT-N3) | ⏸ not proven: the listener was offline at test time — check when Running |
-| Honest async agent/run (EXT-9) | ❌ background:true is ignored |
+| Background agent/run (EXT-9) | ✅ works as measured 19.11.2026: `background: true` + `POST /api/agent/run/status`; no way to cancel a run (H131) |
 
 ## 5. Experts — how to write them correctly
 
@@ -152,7 +181,7 @@ def my_expert(param: str = "", api_token: str = "") -> dict:
   and the agent runtime answer "Expert not found"; save via the MCP bridge → visible to the MCP
   client, but NOT to the agent runtime; and only a save with `X-Agent-Id: <id of the calling
   agent>` makes the expert visible to THAT agent's tools (verified on `connector_execute` +
-  `agent_XwZBKvd8dD70jKvW4WrZm`). Rule: save the expert an agent needs to call under that
+  `agent_<id>`). Rule: save the expert an agent needs to call under that
   agent's header, and verify with acceptance via `run_agent`, not just REST.
 - **The platform drops falsy parameters** (False, "", 0 may not get through). Guard dangerous
   actions with a positive flag: execute only on an explicit `apply=true`, dry-run by default.
@@ -176,6 +205,18 @@ def my_expert(param: str = "", api_token: str = "") -> dict:
 - **New device**: run `run_expert install_nohup_handler` + `register_cspl_shell` once,
   otherwise any nohup/shell expert fails with `'str' object is not callable`. This is a
   mandatory onboarding step for every device/VPS.
+- **The answer `'str' object is not callable` has three causes with one text** (measured
+  08–25.11.2026, H143): the language handler is not registered on the target device; the previous
+  link of the language install chain did not come up (no base container `cspl_builder_code`); a
+  backslash in the handler text. Order of checks: first the expert's `cspl` value and the handler
+  of that language on the target device, then the install chain. Look for a backslash after that,
+  not instead of it.
+- **A listener on a server without the app** (measured 24–28.11.2026, H128): the service starts
+  with a pinned package version; the author updates the version, a restart does not. After a PIN
+  change the app passes the new key to the platform by itself, while the service on the server
+  stays with the old key and stops decrypting code. On every such server the key is updated by
+  hand and checked with a one-line control expert. The key is kept in a file that only the
+  service user can read, not on the command line.
 - The listener is headless: it has no GUI libraries (pyobjc and the like). Anything that
   touches the screen/GUI is a separate helper in a GUI session.
 
@@ -276,10 +317,10 @@ weaken the canon:
 
 ## 8. Live objects — DO NOT BREAK without an explicit request from the owner
 
-- Agents: Wizard `agent_hM0qLHwu-Hw_4sjydTU1g`, Builder `agent_FLYxB0v1qIY2phB5beVP5`, Qwen
-  Extella `agent_XwZBKvd8dD70jKvW4WrZm`, fine-tune `agent_iVWWFbzjmNwxgZNB5chIr`, the prod
-  "ET-Tech" agents.
-- VPS PS.kz `82.115.42.21` (user ubuntu): systemd `extella-listener`, cron for ops summaries and
+- Agents: Wizard `agent_<id>`, Builder `agent_<id>`, the base agent copy `agent_<id>`,
+  fine-tune `agent_<id>`, the clients' prod agents. Live agent identifiers are not written in
+  this file: the owner provides them.
+- The server with the always-on listener (`<server address>`, the service user): systemd `extella-listener`, cron for ops summaries and
   the scheduler. Do not reinstall, do not clean up.
 - Plugin registry `~/extella-plugins/_registry/` — don't edit other people's cards.
 - The live toolbar.js override — before any replacement, make a dated backup next to it
@@ -309,7 +350,7 @@ weaken the canon:
 
 - `adoption_wizard/README_ADOPTION_WIZARD.md` — the wizard's main doc; `AGENT_SPEC.md` — the
   agent spec (the source of truth for checkboxes/freezing); `DEPLOYMENT_HOSTING.md` — hosting.
-- `adoption_wizard/BUGS_FOR_TIMUR.md` and `~/Downloads/extella_bugs_to_fix.md` — full lists of
+- `adoption_wizard/` (the file with the bug list for the platform team) and `~/Downloads/extella_bugs_to_fix.md` — full lists of
   known platform bugs with reproduction steps.
 - `POST_HANDOFF_AUDIT_2026-07-10.md`, `TOOLBAR_CHANGES_POST_HANDOFF.md` — the current state of
   the repositories and the toolbar merge plan.
@@ -342,6 +383,7 @@ From the platform team's report on the brief "The path of a user who wants to us
 - An agent, app or script asks a person a question in an OS dialog: title, description, options, "Other" (`allow_other`), multiple choice. The asker cannot answer itself.
 - Extella MCP has a new **`ask_user`** tool: one call asks the question and returns the person's answer. The Extella MCP timeout in chat was raised to 31 minutes.
 - This is the standard path for "a person confirms" decisions (level A2): don't invent your own dialog.
+- In a run without a person (a schedule, a measurement, acceptance) switch the `ask_user` tool off on the agent instead of asking for that in the task text: otherwise the call waits for an answer until the time limit (measured 25.11 and 02.12.2026, H132). When something is unclear the agent decides by itself and writes the decision into the report.
 
 **Storage and identifiers**
 - The **KV Store section was removed from Library**; **Passwords** does its job; old links lead there. The `/api/kv/*` API for agents and experts did not change.

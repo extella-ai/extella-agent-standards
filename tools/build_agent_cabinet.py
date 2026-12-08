@@ -126,9 +126,12 @@ CREATION_GUARDS = [
      "в область другого агента",
      "Write only via REST with an explicit scope. MCP save_expert is forbidden: it silently writes "
      "into another agent's scope"),
-    ("qwen_only",
-     "Всё, что исполняется, работает на платформенном Qwen; платные сторонние агенты запрещены",
-     "Everything runnable runs on the platform Qwen; paid third-party agents are forbidden"),
+    # Решение владельца 07.12.2026: модель выбирает автор, требование одно — честное имя.
+    ("model_named_honestly",
+     "Модель того, что исполняется, выбирает автор; она названа в паспорте настоящим именем "
+     "и замерена. Пустое значение и заглушка названием не считаются",
+     "The author chooses the model of everything runnable; the passport names it by its real "
+     "name and it is measured. An empty value or a placeholder is not a name"),
     ("readback_verify",
      "Успех подтверждается перечитыванием с платформы (agent/get, experts_db/list). HTTP 5xx или "
      "таймаут не считается ни провалом, ни успехом — проверяется артефактом",

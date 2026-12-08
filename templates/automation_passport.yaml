@@ -64,7 +64,7 @@ components:
       binding_ref: ""        # точный локатор <путь>:<поле>, напр.
                              # ~/extella_baga/agent_binding.json:agent_id
       role: ""               # зачем этот агент в автоматизации
-      provider_expected: "alibaba"   # канон: клиентские агенты только платформенный Qwen
+      provider_expected: "alibaba"   # провайдер модели: выбирает автор, назван честно (решение 07.12.2026)
   experts: []                # [{name, required}]
   schedules: []              # [{id, kind: external_cron|internal|in_service, cadence}]
   # Интеграции = ПРАВА автоматизации во внешних системах (A4). Права обязаны быть ВИДНЫ

@@ -1,4 +1,4 @@
-<!-- source: CSPL_GUIDE.md sha256:3e93c4bec635d05db77f7a740c369bd11a0c54b200c406004f4934895dab9720 -->
+<!-- source: CSPL_GUIDE.md sha256:350df41acb1dd0dc2ad9a89a939ca415f190f4ab25357f8d310ffcf4eb3b5157 -->
 
 # CSPL: when to use it and how
 
@@ -40,6 +40,11 @@ check and doesn't depend on configuration.
 restricts nothing here, so the code has to be trusted: written or reviewed by a person.
 Policy still decides which languages are allowed on the device, and holds the limits on
 time and response size.
+
+The time limit does not fire by itself. Measured 14–28.11.2026: when an expert did not fit
+into about 50 seconds, the platform answers `deferred` while the computation on the device
+keeps running until someone stops it. The time limit and the loop exit are built into the
+expert program, or set by a cleanup of old processes on the device (H127).
 
 ## When you do not need your own language
 
@@ -84,6 +89,38 @@ dictionary with a status and a clear rejection message.
 Do not use regular expressions in the handler: backslashes do not survive the trip
 through fython, and the check silently stops working — a valid request was rejected as
 invalid. Word-by-word comparison is more reliable.
+
+A second source of backslashes was seen once and not measured: `json.dumps` with default
+settings turns Cyrillic into `\uXXXX`. Call `json.dumps(..., ensure_ascii=False)` (H143).
+
+## A language built from experts, and calling a handler from a handler
+
+A language name is shared across the device: registering under the same name silently
+replaces the previous version for every expert of that language. Give the language a name
+with your product's prefix (H144, `NAMING.md` §6).
+
+The answer `'str' object is not callable` has three causes with one text (H143, measured
+08–25.11.2026). Order of checks: first the expert's `cspl` value and whether the handler of
+that language is present on the target device, then the previous link of the install chain,
+and backslashes last.
+
+A language built from experts is installed as a chain, strictly in order:
+`install_cspl_builder_code`, `install_cspl_lang`, the language installer, the language
+check. Each step is pinned to the device with `targets` (H143).
+
+The module experts of such a language run in one namespace (H145, measured 12–14.11.2026).
+Do not write `from <module> import` in them, give functions unique names, and let a module
+depend only on modules loaded before it. The loader fetches the parts of the language on
+behalf of the agent named in the `EXTELLA_AGENT_ID` variable on the device, and without it
+on behalf of the default agent. When a language install answers 500 "Expert not found",
+first ask on whose behalf the loader is running.
+
+From an expert and from a handler, another handler is called on the same device in one way
+(H146, measured 26.10–06.12.2026):
+`disnet.Disnet(save_directory=<the listener's container folder>).run(container_path="<language>")`
+returns the handler function. Do not build on `include`, `run_expert` or calling an expert
+by name inside expert code. A handler that calls itself or another handler catches loops
+and depth itself.
 
 ## Examples that work
 

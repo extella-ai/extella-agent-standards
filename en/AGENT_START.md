@@ -1,4 +1,4 @@
-<!-- source: AGENT_START.md sha256:d1e43c769fc2943aa854d6d0726c4bac3b9796f17ee6266d5c928c10a2ed56a8 -->
+<!-- source: AGENT_START.md sha256:2c0c2506d46dcffd525e0417d323b8dc21430369eb2edb1f247b439a1364b735 -->
 
 # Agent start: one page, then by address
 
@@ -59,7 +59,14 @@ aren't described there. The reference's silence proves nothing. The source is th
     are configured in the Extella interface.** This is NOT "an API agent doesn't talk": per a
     training participant's report of 28 Sep 2026, after Qwen was configured in the interface
     that same agent answered. Our own probe has not confirmed it yet — so what is stated here
-    is a condition, not a ban. Experts work either way. → `rules/H107.md`
+    is a condition, not a ban. Experts work either way. The author picks the model (owner's
+    decision of 07.12.2026): it is named in the passport and measured. Measured 14.11.2026:
+    every agent of the account on the platform model answered `pro_key_required`, the reference
+    copy included. The model key is bound to each agent separately. After binding, the model
+    provider itself may refuse, and these are three different answers: HTTP 400 about the
+    account means payment at the provider, 404 means the model name does not fit the key, 429
+    means a limit. The Extella key and the code do not change.
+    → `rules/H107.md`, `rules/H125.md`, `rules/H140.md`, `rules/H142.md`
 
 ## First actions
 

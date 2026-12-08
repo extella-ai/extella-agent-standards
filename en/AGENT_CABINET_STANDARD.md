@@ -1,4 +1,4 @@
-<!-- source: AGENT_CABINET_STANDARD.md sha256:61ba7bf7e949d8140b6dbb5f746381d1a65f657e8f59fbf312494eb519fdd8f7 -->
+<!-- source: AGENT_CABINET_STANDARD.md sha256:4c1dfa3a78c6fc7b87a4ab01662dc54e6ffde39494107b7bf252b9632c46cb9e -->
 
 # Agent Cabinet Standard (agent cabinet) — part of Extella Evolution
 
@@ -227,7 +227,7 @@ Mandatory in the automation passport:
 2. **the state contract** `service.health` + `service.state` — without it, the Console would be showing
    "the port responds" as "it works";
 3. **composition**: platform agents (each with a stable `component_id`, an actual
-   `platform_agent_id` or `USER_SELECTED`, and the expected provider `alibaba`), capabilities,
+   `platform_agent_id` or `USER_SELECTED`, and the named model provider: the author chooses it, H140), capabilities,
    schedules with an explicit kind (`external_cron | internal | in_service`),
    integrations with PERMISSIONS (see §6.2), knowledge, rules;
 4. **boundaries** `limits` and an **explanation** `help_surface` — the same rules as for an agent (§3.20);

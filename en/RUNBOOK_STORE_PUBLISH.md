@@ -1,4 +1,4 @@
-<!-- source: RUNBOOK_STORE_PUBLISH.md sha256:21e35ce32eff807e59fe08d4dab625d87e519bb18c0c482f3d6d778d7890d5cf -->
+<!-- source: RUNBOOK_STORE_PUBLISH.md sha256:3e440ef2928049373a5a2b6b147ccc2b9891abc665c9ce28d1ab3f23f566ed03 -->
 
 # Runbook: publish a product to the OS store (Codex → Store)
 
@@ -33,6 +33,10 @@ external chat read that as "publishing is impossible without this file": the cli
 disallowed the file, the chat declared a blocker and stopped work (reviewed 24 Sep 2026).
 The file is just one of the places the key can live; any valid account key works,
 including one a human created in `Library → System → Tokens`.
+
+The measurement was made on 24.09.2026, before keys were bound to agents (26.11.2026,
+H122). Needs re-checking: whether the store accepts the key of any agent of the account,
+noted 07.12.2026.
 
 **Never print secrets** (H71): diagnostics should output only named fields (response
 code, `listing_id`, `version_id`), never the raw response, headers, or the whole
@@ -122,6 +126,32 @@ room: an empty home directory and volumes, a **cleaned environment of the instal
 Expert** (not the developer's PATH), the same mounted directories, the full sequence
 `not installed → ready → restart → ready`. A dev smoke test with a different PATH does
 not count as acceptance. If it doesn't pass, don't create the version: it is immutable.
+
+## Six-bis. The store's test environment: acceptance before release (canon H155)
+
+Measured 07.12.2026: a listing with an agent and two of its versions were published to the
+store's test environment (Market → Testing) with the field `channel=beta`. The test build
+was installed, a copy of the agent was created, and the end-to-end run passed.
+
+- Publishing and adding a version use the same calls: `publish-stream` and
+  `add-version-stream/<listing_id>`, with the field `channel=beta` in the body. The `done`
+  event carries `listing_id` and `version_id`.
+- `GET /api/beta/own` returns your own builds, the testers and the state of the link.
+- Testers are added by email address.
+- The "Promote to Store" button releases the build to the store. Like Publish, it is a
+  human action.
+
+**The acceptance step.** Before releasing to the store, publish the build to the test
+environment and run acceptance on it: install, open the window, get a result on data.
+
+**Whose key.** Before a run "through the buyer's eyes", check which account the checking
+key is bound to. If it is the author's account, the buyer's path is not proven, and the
+report says so plainly (the case of 23.11.2026).
+
+**A free account.** Check the install under a clean free account as well. The pass of
+02.10.2026: 26 of 50 store listings did not install, the answer was `FORBIDDEN_TIER`. This
+refusal is not visible from the author's account. Name the plan on which the product
+installs in the listing description.
 
 ## Seven. Publish — a human action
 

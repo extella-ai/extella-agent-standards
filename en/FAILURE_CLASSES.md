@@ -1,4 +1,4 @@
-<!-- source: FAILURE_CLASSES.md sha256:163e9aa4005414f1a6c072a893d2a70af2a857784c3d453fe6543b82b9264aaa -->
+<!-- source: FAILURE_CLASSES.md sha256:fdb52908162f5986bc98306c7ce2b4bb5e10785247903293266e9703e888f78b -->
 
 # App failure classes — and what catches each one (proposed standard)
 
@@ -43,7 +43,7 @@ missed the seventh).
 ### D. Data
 | Class | Symptom | Watcher |
 |---|---|---|
-| Two writers overwrite each other (No.48, No.33/37) | silently lost work | a lock + merging with disk + a test "two processes, both writes survive" |
+| Two writers overwrite each other (No.48, No.33/37) | silently lost work | a lock + merging with disk + a test "two processes, both writes survive". KV has no conditional write (measured 02–07.12.2026: two parallel writes both answered 200, one change was lost): it needs a single writer, a revision and a re-read after the write (H160) |
 | Silently accepting garbage (No.39) | a candidate in a column that doesn't exist | dictionary-based validation + a refusal test |
 | Personal data goes to the model | a standards violation | masking BEFORE the model + a test "the model didn't see it, the card does" |
 | A new version on top of old data | a crash/corruption after an update | a data schema version + careful reading of both forms (No.33) |

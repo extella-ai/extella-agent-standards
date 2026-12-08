@@ -24,11 +24,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_agent_passport import load_passport, is_blank   # единый разбор файла и понятие «пусто»
+from check_agent_passport import MODEL_PROFILE_PLACEHOLDERS, MODEL_PROFILE_RE   # «названо честно»
 
 AGENT_ID_RE = re.compile(r"^agent_[A-Za-z0-9_\-]{6,64}$")
 SCHEDULE_KINDS = {"external_cron", "internal", "in_service"}
-# Канон: клиентские автоматизации работают на платформенном Qwen (провайдер alibaba).
-ALLOWED_PROVIDER = "alibaba"
+# Решение владельца 07.12.2026: модель и провайдера клиентской автоматизации выбирает автор.
+# Гейт требует одного: провайдер назван честно. Пустое значение и заглушка — не название
+# (тот же набор заглушек и тот же образец, что у модели в check_agent_passport).
+PROVIDER_PLACEHOLDERS = MODEL_PROFILE_PLACEHOLDERS | {"custom", "other", "provider", "провайдер"}
 # A2: где живёт автоматизация. server/client_server джанитор не трогает — каталога на диске нет.
 HOSTING_PROFILES = {"local", "server", "client_server"}
 # Вид записи (03.09.2026, «Что такое модуль»). automation — то, что клиент установил и чем
@@ -479,16 +482,17 @@ def check_report(doc):
         else:
             seen.add(aid)
         provider = str(ag.get("provider_expected") or "").strip().lower()
-        if provider and provider != ALLOWED_PROVIDER:
-            _issue(errors, "AUTOMATION_AGENT_PROVIDER_FORBIDDEN", base + ".provider_expected",
-                   "провайдер «%s» запрещён: клиентские автоматизации работают на платформенном "
-                   "Qwen (alibaba)" % provider,
-                   "provider %r is forbidden: client automations run on the platform Qwen "
-                   "(alibaba)" % provider)
+        if provider and (provider in PROVIDER_PLACEHOLDERS
+                         or not MODEL_PROFILE_RE.fullmatch(provider)):
+            _issue(errors, "AUTOMATION_AGENT_PROVIDER_REQUIRED", base + ".provider_expected",
+                   "provider_expected = «%s»: провайдер модели не назван; укажи настоящее имя "
+                   "(какой именно — решает автор)" % provider,
+                   "provider_expected = %r: the model provider is not named; state the real "
+                   "name (which one is the author's choice)" % provider)
         elif not provider:
             _warn(warns, "AUTOMATION_AGENT_PROVIDER_EMPTY", base + ".provider_expected",
-                  "не указан ожидаемый провайдер — проверка «только Qwen» не сработает",
-                  "provider_expected is empty — the «Qwen only» check cannot run")
+                  "не указан ожидаемый провайдер — на чём работает агент, из паспорта не видно",
+                  "provider_expected is empty — the passport does not say what the agent runs on")
         if is_blank(ag.get("role")):
             _warn(warns, "AUTOMATION_AGENT_ROLE_EMPTY", base + ".role",
                   "не сказано, зачем этот агент в автоматизации",
@@ -757,7 +761,7 @@ BAD = {
     },
     "components": {
         "platform_agents": [
-            {"platform_agent_id": "по имени", "role": "", "provider_expected": "custom"},
+            {"platform_agent_id": "по имени", "role": "", "provider_expected": "?"},
         ],
         "schedules": [{"id": "nightly", "kind": "cron"}],
         "integrations": [
@@ -779,7 +783,7 @@ RULE_CHECKS = [
     ("нет пояснения", "AUTOMATION_HELP_REQUIRED"),
     ("не объявлен ни один источник состояния", "AUTOMATION_STATE_SOURCE_REQUIRED"),
     ("id агента не стабильный", "AUTOMATION_AGENT_ID_INVALID"),
-    ("провайдер не Qwen запрещён", "AUTOMATION_AGENT_PROVIDER_FORBIDDEN"),
+    ("провайдер назван заглушкой", "AUTOMATION_AGENT_PROVIDER_REQUIRED"),
     ("вид расписания неизвестен", "AUTOMATION_SCHEDULE_KIND_INVALID"),
     ("размещение неизвестно", "AUTOMATION_HOSTING_INVALID"),
     ("права коннектора не видны", "INTEGRATION_SCOPES_REQUIRED"),

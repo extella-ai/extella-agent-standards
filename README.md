@@ -1,4 +1,4 @@
-<!-- source: README.ru.md sha256:a139246e0e4e78bb587f343f025b49444f21bc7f116cf668079b5adec392d1ca -->
+<!-- source: README.ru.md sha256:78793eec808a06c86306863cfc0c9ed29418e30fa99c4eccc78bd35c563fbabf -->
 
 **Русский:** [README.ru.md](README.ru.md) · Full documentation: [extella.ai/guide.html](https://extella.ai/guide.html)
 
@@ -187,8 +187,8 @@ client's output limit and cannot be parsed (H81). Three distinct outcomes:
 | what came back | what it means |
 |---|---|
 | account data (profiles) | the connection works |
-| an authorisation refusal (REST returns HTTP 401) | the key is not recognised → Library → System → Tokens |
-| a tool error (MCP: HTTP 200 with `isError`) | the call refused → ask REST `token/validate` for the cause; a valid key here means a missing `X-Agent-Id` header |
+| an authorisation refusal (REST returns HTTP 401) | the key is not recognised → Library → System → Tokens. A 401 from `agent/run` that says "invalid x-api-key" or "account overdue" is a different case: the model provider refused, the Extella key still works (H125) |
+| a tool error (MCP: HTTP 200 with `isError`) | the call refused → ask REST `token/validate` for the cause; a valid key here means a missing `X-Agent-Id` header. A second cause (measured 27 Nov 2026): "Failed to resolve dependency 'token'" or "'user_id'" with the header in place comes from a revoked key → issue a new one and reconnect through `tools/connect_mcp.py` (H123) |
 
 After that, an **empty** `list_agents` on a new account is a legitimate success. An earlier
 wording told you to stop there, and the newcomer halted exactly where everything was fine.
@@ -261,8 +261,9 @@ The full method — `AGENT_BUILD_GUIDE.md` §5b.
 
 Six rules, each bought with a real breakage.
 
-**1. Customer agents — only the platform's Qwen model.** Claude in a customer agent
-is paid and forbidden.
+**1. The author chooses the customer agent's model** (the owner's decision of 7 Dec 2026).
+There is one requirement: the model is named in the passport exactly as `agent/get` returns
+it, and the agent is measured on it with a real run (H125, H140).
 
 **2. Scope is the set of objects available to a specific agent, and each agent has its
 own.** The same list of experts returns 343 records to one agent, 5096 to another. Create
@@ -296,9 +297,9 @@ human is **not needed at all** to create the agent — the build is entirely mac
 If the model is still needed, the agent is created by **the human in the Extella
 interface**. Ask the user:
 
-> Create an agent named "…", model Qwen
+> Create an agent named "…", pick the model yourself
 
-and have them send you its `agent_id`.
+and have them send you its `agent_id` and the exact model name: it goes into the passport.
 
 ---
 
@@ -354,7 +355,8 @@ the core is closed off directly from the browser, and that's correct.
 > its own agent on purpose.
 
 > ⚠️ **Speed dictates architecture.** A call from the page to the device is **13–17
-> seconds** (a local bridge answered in 6 ms). So it's not twenty small requests, but **one
+> seconds** (measured 12 Aug 2026, path "page → OS → core → listener"; a local bridge
+> answered in 6 ms). Other paths measured 1.7–9.4 s in November 2026 (H134). So it's not twenty small requests, but **one
 > snapshot call**: the expert gathers the state on the machine and returns it in a single
 > response.
 

@@ -1,4 +1,4 @@
-<!-- source: NAMING.md sha256:24cf20891dce82288f35ed8a3f5f3bf9ca0794aedcf732e78a21c3ebc8f6932d -->
+<!-- source: NAMING.md sha256:bb6603314bf09e8d2444269f07ff86d4439aca8ba9593d59727be944bf6eb200 -->
 
 # Extella Evolution Naming Architecture
 
@@ -105,3 +105,15 @@ agent, not a second mechanism.
 
 Until checked, the names are used as internal/product names, not as a registered
 trademark.
+
+## 6. Names of CSPL languages
+
+Measured 26.10–03.12.2026 (H144). A language handler belongs to the device, not to the
+agent, and a language name is shared across the device. Registering a second version under
+the same name silently replaced the first one for every expert of that language.
+
+1. A language name carries the prefix of its product.
+2. A common word is not used as a language name: someone else's handler may sit under the
+   same name on the device. When a bench was taken down on 26.10.2026, a handler with the
+   common name `steps` was left in place: there was no way to tell whose it was.
+3. A cleanup removes only the languages with your own prefix.

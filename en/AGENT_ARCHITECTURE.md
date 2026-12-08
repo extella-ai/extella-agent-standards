@@ -1,4 +1,4 @@
-<!-- source: AGENT_ARCHITECTURE.md sha256:26f7acc200664f9cdd07cbd5038c9d0ee3242f78a4a15fdeddfd1d2c237d8dc6 -->
+<!-- source: AGENT_ARCHITECTURE.md sha256:c4655543fd740fb8897e58669867ccbfcae3ecb5ee7ac5004d6c668e844266d3 -->
 
 # Extella Agent Architecture Principles
 
@@ -43,7 +43,7 @@ Examples: reconcile two exports, find discrepancies, prepare an advertising camp
 Below is the reference architecture. Policy, the capability contract, and evidence are always mandatory. The LLM, Concepts, custom CSPL, and Listener are wired in only where the task needs them.
 
 1. **Interface** — chat, a plugin card, a form, a mobile app, an API, or an event.
-2. **Agent** — carries the dialogue, clarifies the goal, and explains the result. The current platform profile for client agents is Qwen 3.7. Replacing the model is a separate platform decision and is not done inside a product experiment.
+2. **Agent** — carries the dialogue, clarifies the goal, and explains the result. The author chooses the agent's model (the owner's decision of 7 Dec 2026): it is named in the passport by its exact name, and the agent is measured on it (H140). After a model change the measurement is repeated: the previous model's result does not carry over to the new one.
 3. **Orchestrator** — builds and executes the plan, selects capabilities, observes limits, and manages state.
 4. **Rules** — mandatory constraints, approvals, risk thresholds, and business policies.
 5. **Concepts** — managed knowledge, definitions, examples, and organizational context.
@@ -408,7 +408,7 @@ Mandatory conditions for automatic creation — without them, this is a dangerou
    product build's immutable identifier; on a repeat, the number of the existing agent is **read**,
    not created anew.
 3. **Success is confirmed by reading it back** (`agent/get`): creation counts as having happened only
-   after the agent has been read and its provider is Qwen. An HTTP 5xx or a timeout is neither a failure nor a success.
+   after the agent has been read and its model matches the one named in the passport (H140). An HTTP 5xx or a timeout is neither a failure nor a success.
 4. **The number is written into the passport automatically**, so that the passport is true without manual entry.
 5. **Fail-closed.** If creating the agent fails, the product MUST say so plainly and remain
    local — rather than pretending to be integrated.

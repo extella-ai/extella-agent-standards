@@ -1,4 +1,4 @@
-<!-- source: SYMPTOMS.md sha256:36c5c3202ec3f262a355c4f5e747bd4bd0baabc2a840d92371d04b9243a8653b -->
+<!-- source: SYMPTOMS.md sha256:7745beafca6163ba5eec03dd7c60360c189c5e98c9084f1def93c1d24bfc879d -->
 
 # Entry by symptom: what you see — where to look
 
@@ -130,12 +130,12 @@ or in the "no external symptom" list below: it cannot silently fall out of both.
 | Diagnostics printed a token, session, or CSRF | H71 | Print only a whitelist of fields; don't output the raw response or environment |
 | Before a delete/recreate, the tool's output is unclear | H70 | Ambiguous means "stop", not "no data"; parse fail-closed |
 | The listener on Windows crash-loops, the device is forever "Target unavailable", the logs show "no wheels with a matching platform tag" | H96 | Check the package's architecture and version: ARM has worked since 20 Sep; still run the "will it install for someone else" acceptance on x86-64 |
-| `agent/create` responds 401 "user_id missing" with a live token | H97 | The token has no user (global/service); create with a personal token |
+| `agent/create` responds 401 "user_id missing" with a live token | H97, H123 | Two causes: the token has no user (global/service), or the key was revoked (measured 27–29.11.2026). Since 26.11.2026 a key is bound to its agent and `agent/create` with a key answers 403: a person creates the agent in Extella OS (H122) |
 | The buyer clicks "install", the window responds "The installer did not finish" with no reason | H98 | Check the composition: archive ⇄ installer ⇄ install.py at the root; check `check_installable` |
 | The installer crashes with "No such file or directory: launchctl" on Linux/Windows | H98 | install.py is nailed to macOS — needs a platform branch and a fallback path that "prints the command" |
 | The app's window in the OS is blank or "nothing happens": the expert call doesn't return, the device shows "—" | H106 | The OS window doesn't listen for `etb_run_expert` and doesn't allow access to `parent.extellaDesktop`; call through `{{app_token}}` + `/api/app-agent/run` (`templates/app-recipe`) |
 | `invalid decimal literal` / `invalid imaginary literal (<container>, line 1)`, the text changes from one run to the next | H104 | The code didn't decrypt on the device: wrong key. Check the call's `pin` against the listener's `--crypto-key`, then the account |
-| The device responds with HTTP 500 "Target … is unavailable" | H104 | The device doesn't exist or isn't reachable — unlike a 200 with a syntax error (wrong account) |
+| The device responds with HTTP 500 "Target … is unavailable" | H104, H126 | The device doesn't exist or isn't reachable — unlike a 200 with a syntax error (wrong account). A second cause: the listener crashed on a program that returned no result (measured 28.11.2026). The service is still listed as `active` and the log shows `EOFError`: run the one-line control expert |
 | The screen shows zeros, although the data exists or is unknown | H99 | A zero is the claim "empty"; if you don't know, say the reason in words |
 | The app opens slowly or white while it looks for a route to the data | H100 | Route first, render second; remember a dead route |
 | The product doesn't work without the internet, a model, or a third-party service | H101 | There must be a working state with no external dependencies |
