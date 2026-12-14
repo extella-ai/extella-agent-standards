@@ -1,4 +1,4 @@
-<!-- source: SYMPTOMS.md sha256:7745beafca6163ba5eec03dd7c60360c189c5e98c9084f1def93c1d24bfc879d -->
+<!-- source: SYMPTOMS.md sha256:5d6bc85079bfc24777b07907bef0b427cb2e95693a4a1fc2ebe851e828244973 -->
 
 # Entry by symptom: what you see — where to look
 
@@ -229,6 +229,7 @@ or in the "no external symptom" list below: it cannot silently fall out of both.
 | A concept edit answers 422 "Field required", deleting a rule or a key does not find the path, or the agent's input is bloated with hundreds of its own rules | H161 | Run the call on a disposable object and read the whole response, without deriving path and field names by analogy |
 | A token is visible in plain text in the log or in the task response; expert code ended up in a public repository; a background process silently stopped working after the token was revoked ("Invalid or expired token") | H162 | Reissue the secret that got into a parameter, a log or a repository, and have the expert read it from a file on the device |
 | A request from a public page without authorization was executed on the owner's personal computer; a visitor orders a task that is too long, or the page is empty when the live call failed | H163 | Write the list of allowed server devices into the service itself and check with a direct unauthenticated request that an outside device gets a refusal |
+| Expert code opens together with a password; after a password change some experts no longer connect; a source archive went to colleagues with credentials | H164 | Find every expert with credentials by a check over the code, keep only the needed channels in each, and read the expert with another party's key before production access |
 
 ## Sections with no external symptom
 
