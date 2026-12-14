@@ -1,4 +1,4 @@
-<!-- source: rules/INDEX.md sha256:7cd25c0e2a049488638f7ec55c5d14427bfa1ffb2dae5627f5bfd93f50c3acf5 -->
+<!-- source: rules/INDEX.md sha256:9618213e848d05beddf9924769a5059f0e691eaef16a58172836c45900c62ca3 -->
 
 <!-- Собрано автоматически: python3 tools/split_rules.py -->
 
@@ -180,3 +180,4 @@ Raw link to a rule: `https://raw.githubusercontent.com/AnvarBakiyev/extella-agen
 | [H161](H161.md) | CALL FORMS FOR RULES, KV AND CONCEPTS ARE CHECKED ON A ONE-OFF OBJECT |
 | [H162](H162.md) | A SECRET IS NOT PASSED AS A PARAMETER, NOT PRINTED, NOT KEPT IN A PUBLIC REPO |
 | [H163](H163.md) | A PUBLIC PAGE WITH LIVE CALLS: THE SERVER SETS THE DEVICES AND THE LIMITS |
+| [H164](H164.md) | A PASSWORD INSIDE AN EXPERT: ONLY FOR READ-ONLY TEST ACCESS AND BY A WRITTEN DECISION |

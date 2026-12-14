@@ -188,6 +188,7 @@ docs:
   - {ru: rules/H161.md, en: en/rules/H161.md}
   - {ru: rules/H162.md, en: en/rules/H162.md}
   - {ru: rules/H163.md, en: en/rules/H163.md}
+  - {ru: rules/H164.md, en: en/rules/H164.md}
   - {ru: EXTELLA_AI_ONBOARDING.md, en: en/EXTELLA_AI_ONBOARDING.md}
   - {ru: DOCTOR_STANDARD.md, en: en/DOCTOR_STANDARD.md}
   - {ru: AGENT_START.md, en: en/AGENT_START.md}

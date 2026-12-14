@@ -1,4 +1,4 @@
-<!-- source: DEPLOY_REQUIREMENTS.md sha256:f1164c075a9a8c7a9cdb76d41a9dd1c644c94b8a4216eb8055e928b877f01da1 -->
+<!-- source: DEPLOY_REQUIREMENTS.md sha256:83a778d94c980fc0fb6fd70c67feeffa2a82c044f67e52c8b62102d03cbfac20 -->
 
 # Agent requirements for a rollout to happen
 
@@ -6543,3 +6543,42 @@ task from a list, the task text is written on the server, the token is stored on
 server, and there is a limit of 300 agent runs per day. One run cost about 22,000 tokens.
 
 Extends H16, H101, H107.
+
+### H164. A PASSWORD INSIDE AN EXPERT: ONLY FOR READ-ONLY TEST ACCESS AND BY A WRITTEN DECISION
+
+**Measured 14 Dec 2026.** We reviewed the code of 11 experts that read data from external
+systems. The access credentials sat in the expert code by the developer's decision.
+Credentials for all four channels were found in 10 experts. The description said 8. One
+of the ten never contacted any channel: it only returned a catalog.
+The source archive prepared for colleagues contained the same passwords in plain text.
+
+Arguments for this approach: the expert is handed over as one object, call arguments go
+to the log (H162), and the web page stores no addresses or keys. The second and third
+arguments also hold for a file on the device: the expert reads it, and the page passes
+only the task arguments.
+
+The developer reported a `protected` flag that hides the expert code from the recipient.
+Our measurement does not confirm it. The public API schema has no such field:
+`expert/save` accepts `name`, `description`, `code`, `kwargs`, `cspl`, `api_key`,
+`global`. `expert/get` with the keys of seven agents returned the full code of all 565
+experts. Whether any of them has this flag is unknown, so the flag itself is untested.
+
+**Norm.**
+1. The main approach stays the same: the secret lives on the device and the expert reads
+   it from there (H30, H162).
+2. A password inside an expert is allowed only if every condition holds: the access is a
+   test one, it is read-only, the expert is not global, and the decision with its reason
+   is written in the product description.
+3. Production credentials are not placed in expert code until hiding of the code has been
+   checked with the recipient's key. The check: `expert/get` with another party's key on
+   an expert that holds a dummy value instead of a password. The response must contain
+   neither the code nor that value.
+4. An expert holds credentials only for the channels it contacts. An expert that contacts
+   no channels holds no credentials.
+5. The list of experts with credentials is produced by a check over the code, not from
+   the author's memory. Passwords are rotated by this list.
+6. In a source archive the credential values are replaced with placeholders. An archive
+   with real values is treated as a secret: if it reaches the wrong recipient, the
+   passwords are reissued.
+
+Extends H30, H162.
