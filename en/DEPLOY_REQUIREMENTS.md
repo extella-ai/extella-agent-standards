@@ -1,4 +1,4 @@
-<!-- source: DEPLOY_REQUIREMENTS.md sha256:83a778d94c980fc0fb6fd70c67feeffa2a82c044f67e52c8b62102d03cbfac20 -->
+<!-- source: DEPLOY_REQUIREMENTS.md sha256:5e0d474a85dc747f8bfb11f7b522d29394ad6bf9090fb0b9b4344412d72f1414 -->
 
 # Agent requirements for a rollout to happen
 
@@ -6558,10 +6558,14 @@ arguments also hold for a file on the device: the expert reads it, and the page 
 only the task arguments.
 
 The developer reported a `protected` flag that hides the expert code from the recipient.
-Our measurement does not confirm it. The public API schema has no such field:
-`expert/save` accepts `name`, `description`, `code`, `kwargs`, `cspl`, `api_key`,
-`global`. `expert/get` with the keys of seven agents returned the full code of all 565
-experts. Whether any of them has this flag is unknown, so the flag itself is untested.
+Code hiding exists. On 8 Dec 2026 and again on 15 Dec 2026, `expert/get` with the key of
+an agent whose experts were supplied by another author returned the description and
+parameters, and instead of the code the string "You don't have access to the source
+code". How an author turns hiding on was not found. The public API schema has no
+`protected` field: `expert/save` accepts `name`, `description`, `code`, `kwargs`, `cspl`,
+`api_key`, `global`. `expert/get` with the keys of seven of our agents returned the full
+code of all 565 of their experts. One more thing is untested: the expert runs on the
+recipient's device, and whether its body is visible on that device was not measured.
 
 **Norm.**
 1. The main approach stays the same: the secret lives on the device and the expert reads
@@ -6569,10 +6573,11 @@ experts. Whether any of them has this flag is unknown, so the flag itself is unt
 2. A password inside an expert is allowed only if every condition holds: the access is a
    test one, it is read-only, the expert is not global, and the decision with its reason
    is written in the product description.
-3. Production credentials are not placed in expert code until hiding of the code has been
-   checked with the recipient's key. The check: `expert/get` with another party's key on
-   an expert that holds a dummy value instead of a password. The response must contain
-   neither the code nor that value.
+3. Production credentials are not placed in expert code until hiding has been checked at
+   the recipient on an expert that holds a dummy value instead of a password. The check
+   has two steps: `expert/get` with the recipient's key returns neither the code nor that
+   value; a search for the value on the recipient's device after the expert runs finds
+   nothing.
 4. An expert holds credentials only for the channels it contacts. An expert that contacts
    no channels holds no credentials.
 5. The list of experts with credentials is produced by a check over the code, not from
